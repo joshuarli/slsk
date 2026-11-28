@@ -1285,12 +1285,22 @@ fn an_interrupted_download_resumes_from_its_partial_file() {
     let already_have = 800usize;
     let download_dir = unique_download_dir();
 
-    // Stand in for a transfer that died after 800 of 2000 bytes.
     std::fs::write(
         download_dir.join(format!("{filename}.part")),
         &content[..already_have],
     )
     .expect("seed the partial file");
+    std::fs::write(
+        download_dir.join(format!("{filename}.part.identity")),
+        format!(
+            "v1\t{size}\t{}:{}\t{}:{}",
+            "e2e_resume_peer".len(),
+            "e2e_resume_peer",
+            filename.len(),
+            filename
+        ),
+    )
+    .expect("seed the staging identity");
 
     let (ready_tx, ready_rx) = std::sync::mpsc::channel();
     let cfg = MockUpload {
