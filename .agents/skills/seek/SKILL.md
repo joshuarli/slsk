@@ -1,10 +1,11 @@
 ---
 name: seek
 description: >-
-  Find the best-quality available copy of a track on Soulseek and download it,
-  weighing genuine quality above availability. Use when the user asks to find,
-  search for, or download music with slsk, especially when quality matters
-  (lossless, CD rip, hi-res) or when a first result looks too low quality.
+  Find the best-quality available copy of a track on Soulseek, download it, and
+  finish its metadata and artwork with toolbox when available. Weigh genuine
+  quality above availability. Use when the user asks to find, search for, tag,
+  or download music with slsk, especially when quality matters (lossless, CD
+  rip, hi-res) or a first result looks too low quality.
 ---
 
 # seek
@@ -96,7 +97,31 @@ jaq -c 'select(.user == "CHOSEN_PEER")' results.ndjson | slsk download --stdin -
 Exit 6 (transfer started but did not finish) often means that peer went
 offline. Retry the next peer in the same group before reconsidering quality.
 
-## 6. Verify and report
+## 6. Finish metadata and artwork with toolbox, if present
+
+If `~/repos/toolbox` exists, run its music commands from that directory with
+`uv run tool music`. They need `fpcalc`, `ACOUSTID_API_KEY` (read from `vault`
+when unset), and network access to AcoustID/MusicBrainz; cover art comes from
+Cover Art Archive by the release MBID already in the file.
+
+```sh
+cd ~/repos/toolbox
+uv run tool music tag -y FILE       # fingerprint, enrich, and write MBIDs
+uv run tool music art --embed FILE  # front cover for the stored release
+uv run tool music audit FILE --json # expect "complete"
+```
+
+`tag` lists every release candidate when the fingerprint matches several, so
+in non-interactive runs pipe in the selection that matches the source edition
+(date, country, catalog number or `[CD-FLAC]` path), rather than taking the
+first row. It renames the file to the selected title, so re-run `slsk shares
+reindex` afterwards if the directory is shared. A MusicBrainz 503 still leaves
+enough identity for `art` to work; a genuine identity failure is reported.
+`music scan` needs a working `ffmpeg` with the `null` muxer for its spectral
+verdict; an `Error` verdict there can mean the local ffmpeg shim failed, not
+that the file is bad. Its codec, tag and cover readings remain reliable.
+
+## 7. Verify and report
 
 Check the file's byte count against the result's `size`, then confirm
 `slsk transfer list --json` reports `completed`. Remove lower-quality copies
