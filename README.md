@@ -1,4 +1,4 @@
-# soulseek-rs
+# slsk
 
 **A Soulseek client and lib built in Rust 🦀 for the terminal: TUI, CLI and daemon. Built for agents and people who live there.**
 
@@ -10,7 +10,7 @@ It runs over ssh on the machine where your music already lives.
 
 Soulseek is a closed-source P2P network from the 2000s, still used by music
 enthusiasts to share niche music. This repository is that client plus
-[`soulseek-rs-lib`](./soulseek-rs-lib), the protocol library under it. Check the website: **[re-invention.nl/soulseek-rs](https://re-invention.nl/soulseek-rs/)** for more information/documentation.
+[`slsk-lib`](./slsk-lib), the protocol library under it. Check the website: **[re-invention.nl/soulseek-rs](https://re-invention.nl/soulseek-rs/)** for more information/documentation.
 
 
 ***Quick install:*** download and verify a release archive as described in
@@ -20,13 +20,13 @@ enthusiasts to share niche music. This repository is that client plus
 
 ## Demo
 
-[![soulseek-rs TUI demo](fixtures/demo.svg)](https://re-invention.nl/soulseek-rs/)
+[![slsk TUI demo](fixtures/demo.svg)](https://re-invention.nl/soulseek-rs/)
 
 ## Features
 
 - **Full protocol coverage**: 100% of the modern Soulseek protocol's message
   set — every code the reference clients do not mark obsolete — implemented in
-  `soulseek-rs-lib` and driven end to end against a real server, not a mock.
+  `slsk-lib` and driven end to end against a real server, not a mock.
   See the [coverage table](docs/protocol-coverage.md)
 - **Search & download**: queue from the TUI or fetch in one command with `get`;
   filter by bitrate, size, file type, free slots, or terms to exclude
@@ -59,8 +59,8 @@ A learning exercise in Rust. I've been on Soulseek since the early 2000s, and
 its closed-source protocol is a good way to learn asynchronous network
 programming and reverse engineering.
 
-A Cargo workspace with two crates: **soulseek-rs-lib**, the protocol
-implementation for anyone building their own client, and **soulseek-rs**, the
+A Cargo workspace with two crates: **slsk-lib**, the protocol
+implementation for anyone building their own client, and **slsk**, the
 client built on it. The library uses only `libc`; the client takes dependencies
 freely.
 
@@ -71,7 +71,7 @@ protocol itself marks obsolete or deprecated — see
 [docs/protocol-coverage.md](docs/protocol-coverage.md) for the message-by-message
 table and the handful of payload-level extras still open.
 
-### Projects using soulseek-rs-lib
+### Projects using slsk-lib
 
 - [seakarr](https://github.com/binhex/seakarr) — automated Soulseek music
   downloader with library quality upgrading.
@@ -84,16 +84,16 @@ project is identifiable on the network.
 
 This repository's release workflow publishes prerelease archives, not packages.
 Download the archive for your machine from the newest `release-<sha>` prerelease
-on [the repository's Releases page](https://github.com/joshuarli/soulseek-rs/releases), verify it against the `SHA256SUMS` asset,
+on [the repository's Releases page](https://github.com/joshuarli/slsk/releases), verify it against the `SHA256SUMS` asset,
 unpack it, and put the binary on your `PATH`:
 
-- `soulseek-rs-aarch64-apple-darwin.tar.xz`
-- `soulseek-rs-aarch64-unknown-linux-musl-static.tar.xz`
-- `soulseek-rs-x86_64-unknown-linux-musl-static.tar.xz`
+- `slsk-aarch64-apple-darwin.tar.xz`
+- `slsk-aarch64-unknown-linux-musl-static.tar.xz`
+- `slsk-x86_64-unknown-linux-musl-static.tar.xz`
 
 A `.tar.xz` contains one executable. It does not update itself; install a newer
 archive over it. The Linux executables are static and include the man page and
-completions through `soulseek-rs man` and `soulseek-rs completions print`.
+completions through `slsk man` and `slsk completions print`.
 
 From source, Rust 1.91 or newer is required:
 
@@ -101,18 +101,18 @@ From source, Rust 1.91 or newer is required:
 cargo build --release
 ```
 
-The binary is `target/release/soulseek-rs`. To build your own client on the
-protocol library, run `cargo add soulseek-rs-lib`. A build with
-`SOULSEEK_RS_VERSION` set reports that instead of the crate version. The git SHA
+The binary is `target/release/slsk`. To build your own client on the
+protocol library, run `cargo add slsk-lib`. A build with
+`SLSK_VERSION` set reports that instead of the crate version. The git SHA
 is embedded at build time; a source archive with no `.git` embeds `000000000000`
-unless `SOULSEEK_RS_GIT_SHA` names the commit.
+unless `SLSK_GIT_SHA` names the commit.
 
 ## Usage
 
 Run it with no subcommand for the interactive TUI:
 
 ```bash
-soulseek-rs
+slsk
 ```
 
 Everything else is a one-shot command that runs headless.
@@ -143,9 +143,9 @@ A one-shot command logs in, does its job, and exits. Run a daemon instead and
 it holds the session while everything else borrows it:
 
 ```bash
-soulseek-rs daemon                 # stays in the foreground; leave it running
-soulseek-rs search 'aphex twin'    # no login, no flags; uses the daemon
-soulseek-rs                        # the TUI attaches to the same session
+slsk daemon                 # stays in the foreground; leave it running
+slsk search 'aphex twin'    # no login, no flags; uses the daemon
+slsk                        # the TUI attaches to the same session
 ```
 
 **Why you want this.** The server allows one session per account, so without a
@@ -156,7 +156,7 @@ collected while nothing is attached. Driving this from a script or an agent,
 start one.
 
 Commands find it themselves. It listens on `daemon.sock` in the state directory
-(`~/.local/share/soulseek-rs/state`, or wherever `SOULSEEK_STATE_DIR` points),
+(`~/.local/share/slsk/state`, or wherever `SLSK_STATE_DIR` points),
 openable only by your user, with the token remote clients need beside it in
 `daemon.token`. Without one running everything behaves as it did before, and
 `--no-daemon` forces that for a single run.
@@ -166,18 +166,18 @@ finishes, and a command arriving early waits on the handshake for up to 30
 seconds. Poll `daemon status` first.
 
 ```bash
-soulseek-rs daemon status --json >/dev/null 2>&1 || {
-  soulseek-rs daemon >/dev/null 2>&1 &
+slsk daemon status --json >/dev/null 2>&1 || {
+  slsk daemon >/dev/null 2>&1 &
   for _ in $(seq 30); do
-    soulseek-rs daemon status --json >/dev/null 2>&1 && break
+    slsk daemon status --json >/dev/null 2>&1 && break
     sleep 1
   done
 }
 ```
 
 ```bash
-soulseek-rs daemon status          # who it is, what it shares, who is attached
-soulseek-rs daemon stop
+slsk daemon status          # who it is, what it shares, who is attached
+slsk daemon stop
 ```
 
 Every window is a view of the same session. A second TUI shows the searches and
@@ -205,17 +205,17 @@ drives the daemon against the laptop's wishes.
 
 #### A download box you drive from your laptop
 
-Put soulseek-rs on the machine that should be downloading: a home server, a
+Put slsk on the machine that should be downloading: a home server, a
 NAS, a Raspberry Pi. **On that machine**, let the daemon take loopback TCP
 connections:
 
 ```bash
-soulseek-rs daemon --bind 127.0.0.1:5030
+slsk daemon --bind 127.0.0.1:5030
 ```
 
 It prints the token on stderr at startup. `daemon token` prints it again,
 always *this* machine's, so run it on the box. Run the service as the user who
-types the commands, or export the same `SOULSEEK_STATE_DIR` in both, because a
+types the commands, or export the same `SLSK_STATE_DIR` in both, because a
 client looks for the socket under its own state directory.
 
 The control protocol has no encryption, and the daemon refuses non-loopback
@@ -229,17 +229,17 @@ ssh -L 5030:127.0.0.1:5030 nas.local
 lives:
 
 ```bash
-soulseek-rs config set daemon 127.0.0.1:5030
-soulseek-rs config set daemon_token <the token you copied>
+slsk config set daemon 127.0.0.1:5030
+slsk config set daemon_token <the token you copied>
 ```
 
 Every command after that is the normal command, and the laptop needs no
 Soulseek account of its own:
 
 ```bash
-soulseek-rs get 'selected ambient works'
-soulseek-rs daemon status          # what it's doing right now
-soulseek-rs daemon stop            # shuts down the remote daemon
+slsk get 'selected ambient works'
+slsk daemon status          # what it's doing right now
+slsk daemon stop            # shuts down the remote daemon
 ```
 
 Downloads belong to the daemon, so closing the lid does not stop them. They
@@ -258,7 +258,7 @@ again after a restart.
 
 The daemon speaks newline-delimited JSON-RPC 2.0, described by an
 [OpenRPC](https://open-rpc.org) document,
-[`soulseek-rs/docs/openrpc.json`](soulseek-rs/docs/openrpc.json), which it also serves over
+[`slsk/docs/openrpc.json`](slsk/docs/openrpc.json), which it also serves over
 `rpc.discover`. Point a client generator at it for typed bindings in your
 language. Searches, transfers, rooms, private messages and shares are all on
 the interface this CLI uses, with no private back channel, and live updates are
@@ -294,40 +294,40 @@ The one-shot commands follow three rules, so they compose with other tools:
 #### Commands
 
 ```bash
-soulseek-rs search <QUERY>                # print matching files
-soulseek-rs searches list|results|forget  # searches this session already ran
-soulseek-rs download <USER> <PATH>        # fetch one known file
-soulseek-rs download --stdin              # fetch files listed on stdin
-soulseek-rs get <QUERY>                   # search, pick, and download
-soulseek-rs transfer list [--kind upload] # queue state, progress and verdict
-soulseek-rs transfer pause|resume|remove <USER> <PATH>
-soulseek-rs transfer cancel <USER> <PATH> # stop a download or upload
-soulseek-rs transfer slots <N>            # set the upload slot cap
-soulseek-rs wish add|remove|list <QUERY>  # keep looking for something
-soulseek-rs wish run|interval             # sweep wishes, or print their interval
-soulseek-rs privileges check|own          # refresh or read privileged status
-soulseek-rs browse <USER>                 # list a user's shared files
-soulseek-rs room list                     # public rooms and user counts
-soulseek-rs room join|leave <ROOM>        # join or leave for this session
-soulseek-rs room say <ROOM> <MESSAGE>     # post to a room
-soulseek-rs room listen <ROOM>            # stream room messages and joins
-soulseek-rs message send <USER> <TEXT>    # send a private message
-soulseek-rs message read                  # stream incoming private messages
-soulseek-rs room users <ROOM>             # who is in a room
-soulseek-rs serve [--follow]              # stay online sharing, stream uploads
-soulseek-rs daemon [--bind ADDR]          # run as a service others share
-soulseek-rs daemon token|status|stop      # control a running one
-soulseek-rs whoami                        # confirm credentials and connection
-soulseek-rs account password              # change the account's password
-soulseek-rs account logout                # forget the stored password
-soulseek-rs user <NAME>                   # a peer's status and share counts
-soulseek-rs shares list|add|remove|status|reindex
-soulseek-rs config path|list|get|set
-soulseek-rs portmap                       # test automatic port mapping
-soulseek-rs skills install|uninstall|list # teach a coding agent this CLI
-soulseek-rs completions install|uninstall # tab completion for bash/zsh/fish
-soulseek-rs completions print <SHELL>     # the script on stdout, for packaging
-soulseek-rs man                           # the man page on stdout
+slsk search <QUERY>                # print matching files
+slsk searches list|results|forget  # searches this session already ran
+slsk download <USER> <PATH>        # fetch one known file
+slsk download --stdin              # fetch files listed on stdin
+slsk get <QUERY>                   # search, pick, and download
+slsk transfer list [--kind upload] # queue state, progress and verdict
+slsk transfer pause|resume|remove <USER> <PATH>
+slsk transfer cancel <USER> <PATH> # stop a download or upload
+slsk transfer slots <N>            # set the upload slot cap
+slsk wish add|remove|list <QUERY>  # keep looking for something
+slsk wish run|interval             # sweep wishes, or print their interval
+slsk privileges check|own          # refresh or read privileged status
+slsk browse <USER>                 # list a user's shared files
+slsk room list                     # public rooms and user counts
+slsk room join|leave <ROOM>        # join or leave for this session
+slsk room say <ROOM> <MESSAGE>     # post to a room
+slsk room listen <ROOM>            # stream room messages and joins
+slsk message send <USER> <TEXT>    # send a private message
+slsk message read                  # stream incoming private messages
+slsk room users <ROOM>             # who is in a room
+slsk serve [--follow]              # stay online sharing, stream uploads
+slsk daemon [--bind ADDR]          # run as a service others share
+slsk daemon token|status|stop      # control a running one
+slsk whoami                        # confirm credentials and connection
+slsk account password              # change the account's password
+slsk account logout                # forget the stored password
+slsk user <NAME>                   # a peer's status and share counts
+slsk shares list|add|remove|status|reindex
+slsk config path|list|get|set
+slsk portmap                       # test automatic port mapping
+slsk skills install|uninstall|list # teach a coding agent this CLI
+slsk completions install|uninstall # tab completion for bash/zsh/fish
+slsk completions print <SHELL>     # the script on stdout, for packaging
+slsk man                           # the man page on stdout
 ```
 
 A script usually starts with `whoami`, which answers "are these credentials
@@ -424,48 +424,48 @@ path. That is why `search` and `browse` pipe straight into it.
 
 ```bash
 # Everything above 320kbps from peers with a free slot, best first
-soulseek-rs search "aphex twin xtal" --min-bitrate 320 --free-slots
+slsk search "aphex twin xtal" --min-bitrate 320 --free-slots
 
 # One command, start to finish: search, pick the best, download it
-soulseek-rs get "aphex twin xtal"
+slsk get "aphex twin xtal"
 
 # Filter with jq, then fetch what survived
-soulseek-rs search "rjd2" --json \
+slsk search "rjd2" --json \
   | jq -c 'select(.size > 5000000 and .free_slot)' \
-  | soulseek-rs download --stdin
+  | slsk download --stdin
 
 # Highest quality available, then check what actually landed
-soulseek-rs search "rjd2" --json --lossless --sort quality > candidates.ndjson
-sed -n '1p' candidates.ndjson | soulseek-rs download --stdin --json
-soulseek-rs transfer list --json
+slsk search "rjd2" --json --lossless --sort quality > candidates.ndjson
+sed -n '1p' candidates.ndjson | slsk download --stdin --json
+slsk transfer list --json
 
 # Grab a peer's whole FLAC folder
-soulseek-rs browse someuser | grep -i '\.flac$' | soulseek-rs download --stdin
+slsk browse someuser | grep -i '\.flac$' | slsk download --stdin
 
 # Branch on the outcome
-if soulseek-rs get "some rare track" --quiet; then
+if slsk get "some rare track" --quiet; then
   echo "got it"
 elif [ $? -eq 4 ]; then
   echo "nobody has it"
 fi
 
 # Nobody has it today: keep looking, and fetch it the day someone does
-soulseek-rs wish add "some rare 12 inch"
-soulseek-rs wish run --json | soulseek-rs download --stdin
+slsk wish add "some rare 12 inch"
+slsk wish run --json | slsk download --stdin
 
 # Only lossless, nothing from a bootleg folder, album-sized files only
-soulseek-rs search "boards of canada" \
+slsk search "boards of canada" \
   --extension flac --exclude bootleg --min-size 20000000
 
 # Log room chat as JSON until interrupted
-soulseek-rs room listen lobby --follow --json >> lobby.ndjson
+slsk room listen lobby --follow --json >> lobby.ndjson
 
 # Be a peer: share a folder and log every upload served
-soulseek-rs shares add ~/Music
-soulseek-rs serve --follow --json | tee -a uploads.ndjson
+slsk shares add ~/Music
+slsk serve --follow --json | tee -a uploads.ndjson
 
 # Decide whether a peer is worth queueing to before committing
-soulseek-rs user someuser --json | jq -e '.status != "offline"'
+slsk user someuser --json | jq -e '.status != "offline"'
 ```
 
 ### Agent skills
@@ -474,7 +474,7 @@ soulseek-rs user someuser --json | jq -e '.status != "offline"'
 exit 4 means. That lives in a skill file shipped inside the binary:
 
 ```bash
-soulseek-rs skills install
+slsk skills install
 ```
 
 It writes `SKILL.md` into every agent it finds in your home directory, today
@@ -482,8 +482,8 @@ Claude Code (`~/.claude/skills`) and opencode (`~/.config/opencode/skill`), and
 prints one record per target:
 
 ```
-installed   claude     /home/you/.claude/skills/soulseek-rs/SKILL.md
-unchanged   opencode   /home/you/.config/opencode/skill/soulseek-rs/SKILL.md
+installed   claude     /home/you/.claude/skills/slsk/SKILL.md
+unchanged   opencode   /home/you/.config/opencode/skill/slsk/SKILL.md
 ```
 
 Rerun it after upgrading the binary; an identical copy reports `unchanged`.
@@ -492,8 +492,8 @@ this binary wrote. For any other agent, name the directory yourself, or commit
 the skill next to a project so everyone working on it gets the same brief:
 
 ```bash
-soulseek-rs skills install --dir ~/.config/some-agent/skills
-soulseek-rs skills install --dir .claude/skills   # commit it with the repo
+slsk skills install --dir ~/.config/some-agent/skills
+slsk skills install --dir .claude/skills   # commit it with the repo
 ```
 
 ### Shell completions
@@ -502,18 +502,18 @@ Tab completion comes from the same command schema the binary parses with, so it
 never drifts from `--help`:
 
 ```bash
-soulseek-rs completions install
+slsk completions install
 ```
 
 It covers whichever of bash, zsh and fish this machine uses, writing each script
 where that shell already looks. `~/.config/fish/completions` is scanned
 unprompted; bash and zsh also get one marked `source` line appended to
 `~/.bashrc` or `~/.zshrc`, since nothing else puts a per-user directory on their
-search path. Open a new shell and `soulseek-rs sh<TAB>` completes.
+search path. Open a new shell and `slsk sh<TAB>` completes.
 
 ```
-installed   zsh    /home/you/.local/share/zsh/site-functions/_soulseek-rs
-installed   fish   /home/you/.config/fish/completions/soulseek-rs.fish
+installed   zsh    /home/you/.local/share/zsh/site-functions/_slsk
+installed   fish   /home/you/.config/fish/completions/slsk.fish
 ```
 
 `completions uninstall` removes the scripts and takes back exactly the lines it
@@ -529,10 +529,10 @@ prints one record per upload as it changes state (`queued`, `uploading`,
 hour by default), or runs until interrupted with `--follow`.
 
 ```bash
-soulseek-rs shares add ~/Music     # remembered in config.toml
-soulseek-rs shares status          # what the network will see
-soulseek-rs shares reindex         # after adding files on disk
-soulseek-rs serve --follow         # add --upload-slots N to widen the queue
+slsk shares add ~/Music     # remembered in config.toml
+slsk shares status          # what the network will see
+slsk shares reindex         # after adding files on disk
+slsk serve --follow         # add --upload-slots N to widen the queue
 ```
 
 Uploads only appear inside a running `serve`, since every other command is
@@ -558,29 +558,29 @@ file, in that order of precedence. Flags work before or after the subcommand.
 
 | Flag                           | Environment variable                | `config.toml` key            | Default                   |
 | ------------------------------ | ----------------------------------- | ---------------------------- | ------------------------- |
-| `--username`                   | `SOULSEEK_USERNAME`                 | `username`                   | required                  |
-| `--password`                   | `SOULSEEK_PASSWORD`                 | never stored in the file     | required                  |
-| `--password-cmd`               | `SOULSEEK_PASSWORD_CMD`             | `password_cmd`               | unset                     |
-| `--server`                     | `SOULSEEK_SERVER`                   | `server`                     | `server.slsknet.org:2416` |
-| `--download-dir`               | `SOULSEEK_DOWNLOAD_DIR`             | `download_dir`               | `~/Sync/M/Soulseek`       |
-| `--shared-dir` (repeatable)    | `SOULSEEK_SHARED_DIR`               | `shared_dir` / `shared_dirs` | the download dir          |
-| `--listener-port`              | `SOULSEEK_LISTENER_PORT`            | `listener_port`              | `2234`                    |
-| `--no-listener` / `--listener` | `SOULSEEK_NO_LISTENER`              | `disable_listener`           | listener on               |
-| `--port-mapping POLICY`        | `SOULSEEK_PORT_MAPPING`             | `port_mapping`               | `off`                     |
+| `--username`                   | `SLSK_USERNAME`                 | `username`                   | required                  |
+| `--password`                   | `SLSK_PASSWORD`                 | never stored in the file     | required                  |
+| `--password-cmd`               | `SLSK_PASSWORD_CMD`             | `password_cmd`               | unset                     |
+| `--server`                     | `SLSK_SERVER`                   | `server`                     | `server.slsknet.org:2416` |
+| `--download-dir`               | `SLSK_DOWNLOAD_DIR`             | `download_dir`               | `~/Sync/M/Soulseek`       |
+| `--shared-dir` (repeatable)    | `SLSK_SHARED_DIR`               | `shared_dir` / `shared_dirs` | the download dir          |
+| `--listener-port`              | `SLSK_LISTENER_PORT`            | `listener_port`              | `2234`                    |
+| `--no-listener` / `--listener` | `SLSK_NO_LISTENER`              | `disable_listener`           | listener on               |
+| `--port-mapping POLICY`        | `SLSK_PORT_MAPPING`             | `port_mapping`               | `off`                     |
 | —                              | —                                   | `accept_children`            | off                       |
 | —                              | —                                   | `use_username_dirs`          | off                       |
-| `--max-concurrent-downloads`   | `SOULSEEK_MAX_CONCURRENT_DOWNLOADS` | `max_concurrent_downloads`   | `20`                      |
-| `--search-timeout`             | `SOULSEEK_SEARCH_TIMEOUT`           | `search_timeout`             | `10`                      |
-| `--daemon ADDR`                | `SOULSEEK_DAEMON`                   | `daemon`                     | local socket if one is up |
-| `--daemon-token`               | `SOULSEEK_DAEMON_TOKEN`             | `daemon_token`               | unset (TCP only)          |
+| `--max-concurrent-downloads`   | `SLSK_MAX_CONCURRENT_DOWNLOADS` | `max_concurrent_downloads`   | `20`                      |
+| `--search-timeout`             | `SLSK_SEARCH_TIMEOUT`           | `search_timeout`             | `10`                      |
+| `--daemon ADDR`                | `SLSK_DAEMON`                   | `daemon`                     | local socket if one is up |
+| `--daemon-token`               | `SLSK_DAEMON_TOKEN`             | `daemon_token`               | unset (TCP only)          |
 | `--no-daemon`                  | —                                   | —                            | attach if one is running  |
-| `--log-file`                   | `SOULSEEK_LOG_FILE`                 | not a config key             | stderr                    |
+| `--log-file`                   | `SLSK_LOG_FILE`                 | not a config key             | stderr                    |
 
 Boolean environment variables accept `1`/`0`/`true`/`false`/`yes`/`no`.
-`--config <FILE>` (or `SOULSEEK_CONFIG`) reads a different file, `--no-config`
-ignores it entirely, and `SOULSEEK_CONFIG_DIR` and `SOULSEEK_STATE_DIR` relocate
+`--config <FILE>` (or `SLSK_CONFIG`) reads a different file, `--no-config`
+ignores it entirely, and `SLSK_CONFIG_DIR` and `SLSK_STATE_DIR` relocate
 the config and state directories wholesale. The file lives at
-`~/.config/soulseek-rs/config.toml` on macOS and Linux. Every variable above is
+`~/.config/slsk/config.toml` on macOS and Linux. Every variable above is
 also read from a `.env` in the working directory, usually the tidiest way to
 hand a container its credentials.
 
@@ -605,7 +605,7 @@ than hanging.
 Four ways to supply a password, in the order they are consulted:
 
 1. `--password-stdin`: read the first line of stdin, like `docker login`.
-2. `--password` / `SOULSEEK_PASSWORD`: convenient, but visible in `ps`.
+2. `--password` / `SLSK_PASSWORD`: convenient, but visible in `ps`.
 3. The saved password in `credentials.toml` next to `config.toml`, readable
    only by you (mode 0600). The TUI stores your password here after a
    successful login. It is plain text on disk, unlike an OS keychain; use
@@ -616,14 +616,14 @@ Four ways to supply a password, in the order they are consulted:
 
 ```bash
 # Nothing sensitive on the command line or in the environment
-pass show soulseek | soulseek-rs --username alice --password-stdin get "some track"
+pass show soulseek | slsk --username alice --password-stdin get "some track"
 ```
 
 Changing the password goes through the server; forgetting one is local:
 
 ```bash
-pass show soulseek-new | soulseek-rs account password --new-password-stdin
-soulseek-rs account logout          # drop this machine's stored password
+pass show soulseek-new | slsk account password --new-password-stdin
+slsk account logout          # drop this machine's stored password
 ```
 
 The server sends no verdict on a password change, so exit 0 means the request
@@ -639,11 +639,11 @@ raise it, and `LOG_LEVEL`/`RUST_LOG` are honoured when no `-v` is given.
 ### Chat and messages
 
 ```bash
-soulseek-rs message send <username> "hello there"
-soulseek-rs message read --duration 60    # or --follow until killed
-soulseek-rs room list                     # public rooms with user counts
-soulseek-rs room listen <room>            # stream messages, joins, leaves
-soulseek-rs room say <room> "hello room"  # post one message and exit
+slsk message send <username> "hello there"
+slsk message read --duration 60    # or --follow until killed
+slsk room list                     # public rooms with user counts
+slsk room listen <room>            # stream messages, joins, leaves
+slsk room say <room> "hello room"  # post one message and exit
 ```
 
 In the TUI, `m` composes a private message and `i` opens the inbox with an
@@ -666,7 +666,7 @@ connection. The **peer listener is on by default**; router mapping is a
 separate, **off-by-default** decision:
 
 - `port_mapping = "off"` (the default), `--port-mapping off`, or
-  `SOULSEEK_PORT_MAPPING=off`: no discovery, no mapping, no renewal worker, no
+  `SLSK_PORT_MAPPING=off`: no discovery, no mapping, no renewal worker, no
   backend fallback. Older config files without the key get this default.
 - `port_mapping = "auto"`: try UPnP-IGD first, then NAT-PMP only if UPnP did not
   produce a usable mapping.
@@ -686,11 +686,11 @@ different external port is rejected and cleaned up rather than silently turned
 into a permanent or unadvertised mapping.
 
 ```bash
-soulseek-rs --port-mapping auto serve --follow
-soulseek-rs config set port_mapping upnp
+slsk --port-mapping auto serve --follow
+slsk config set port_mapping upnp
 ```
 
-- The port is `--listener-port` (`SOULSEEK_LISTENER_PORT`, default `2234`);
+- The port is `--listener-port` (`SLSK_LISTENER_PORT`, default `2234`);
   forward it manually if you leave mapping off.
 - `--no-listener` disables only the peer listener; `--listener` forces it back
   on when the config file disables it.
@@ -703,8 +703,8 @@ mapping, then removes it** (UPnP first, then NAT-PMP). It does not read the
 session's `port_mapping` and is not a passive check:
 
 ```bash
-soulseek-rs portmap            # exits 0 when mapping works, 4 when it does not
-soulseek-rs portmap --json     # {"ok":true,"backend":"upnp","external":"…"}
+slsk portmap            # exits 0 when mapping works, 4 when it does not
+slsk portmap --json     # {"ok":true,"backend":"upnp","external":"…"}
 ```
 
 Two peers both behind routers with no forwarded port cannot browse each other.

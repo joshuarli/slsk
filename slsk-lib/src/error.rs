@@ -1,0 +1,84 @@
+use std::{error::Error, fmt};
+
+/// Custom error type for the Soulseek download library
+#[derive(Debug)]
+pub enum Slsk {
+    NetworkError(std::io::Error),
+    /// Authentication failed during login
+    AuthenticationFailed,
+    /// Error parsing messages or data
+    ParseError(String),
+    /// Operation timed out
+    Timeout,
+    /// Connection was closed unexpectedly
+    ConnectionClosed,
+    /// Invalid message format or content
+    InvalidMessage(String),
+    /// Server not connected
+    NotConnected,
+    /// A second `connect()` would orphan the first server actor and its socket.
+    AlreadyConnected,
+    /// Compression/decompression error
+    CompressionError(String),
+    /// A lock was poisoned by a panic in another thread
+    LockPoisoned,
+}
+
+impl fmt::Display for Slsk {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::NetworkError(err) => {
+                write!(f, "Network error: {err}")
+            }
+            Self::AuthenticationFailed => {
+                write!(f, "Authentication failed")
+            }
+            Self::ParseError(msg) => write!(f, "Parse error: {msg}"),
+            Self::Timeout => write!(f, "Operation timed out"),
+            Self::ConnectionClosed => write!(f, "Connection closed"),
+            Self::InvalidMessage(msg) => {
+                write!(f, "Invalid message: {msg}")
+            }
+            Self::NotConnected => write!(f, "Not connected to server"),
+            Self::AlreadyConnected => {
+                write!(f, "Already connected; disconnect before reconnecting")
+            }
+            Self::CompressionError(msg) => {
+                write!(f, "Compression error: {msg}")
+            }
+            Self::LockPoisoned => {
+                write!(f, "Lock poisoned by panicking thread")
+            }
+        }
+    }
+}
+
+impl Error for Slsk {
+    fn source(&self) -> Option<&(dyn Error + 'static)> {
+        match self {
+            Self::NetworkError(err) => Some(err),
+            _ => None,
+        }
+    }
+}
+
+impl From<std::io::Error> for Slsk {
+    fn from(err: std::io::Error) -> Self {
+        Self::NetworkError(err)
+    }
+}
+
+impl From<std::num::ParseIntError> for Slsk {
+    fn from(err: std::num::ParseIntError) -> Self {
+        Self::ParseError(format!("Integer parse error: {err}"))
+    }
+}
+
+impl From<String> for Slsk {
+    fn from(err: String) -> Self {
+        Self::CompressionError(err)
+    }
+}
+
+/// Result type alias for the Soulseek library
+pub type Result<T> = std::result::Result<T, Slsk>;

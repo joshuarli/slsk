@@ -13,7 +13,7 @@ binary=$1
 PKG_VERSION=$2
 target=$3
 out=$4
-package=${5:-soulseek-rs}
+package=${5:-slsk}
 
 case "$target" in
   x86_64-*) PKG_ARCH=amd64 rpm_arch=x86_64 ;;
@@ -35,12 +35,12 @@ rm -rf "$stage"
 mkdir -p "$stage" "$out"
 out=$(cd "$out" && pwd)
 
-cp "$binary" "$stage/soulseek-rs"
-"$binary" completions print bash > "$stage/soulseek-rs.bash"
-"$binary" completions print zsh > "$stage/_soulseek-rs"
-"$binary" completions print fish > "$stage/soulseek-rs.fish"
-"$binary" man > "$stage/soulseek-rs.1"
-gzip -9n "$stage/soulseek-rs.1"
+cp "$binary" "$stage/slsk"
+"$binary" completions print bash > "$stage/slsk.bash"
+"$binary" completions print zsh > "$stage/_slsk"
+"$binary" completions print fish > "$stage/slsk.fish"
+"$binary" man > "$stage/slsk.1"
+gzip -9n "$stage/slsk.1"
 
 archive=nfpm_${NFPM_VERSION}_$nfpm_asset.tar.gz
 curl -fsSL -o "$work/$archive" \

@@ -43,7 +43,7 @@ cargo test
 
 The end-to-end suite needs a Soulseek server. Point `SOULFIND_BIN` at a
 [soulfind](https://github.com/soulfind-dev/soulfind) binary and the `e2e` tests
-run against it; without it they skip. `SOULSEEK_E2E_REQUIRED=1` turns a skip
+run against it; without it they skip. `SLSK_E2E_REQUIRED=1` turns a skip
 into a failure; the server-backed CI job sets it.
 
 ## Current work
@@ -69,7 +69,7 @@ symlinks or ordinary files at that path.
 - `make test` never reaches the public Soulseek network. Server-backed tests
   (`cli_e2e`, `daemon_protocol_e2e`, `tui_e2e`, and the library e2e tests) need
   soulfind through `SOULFIND_BIN` or `soulfind/bin/soulfind`; without it they
-  return early as passes. `SOULSEEK_E2E_REQUIRED=1` makes that skip fail.
+  return early as passes. `SLSK_E2E_REQUIRED=1` makes that skip fail.
 - CLI flags and exit codes also have unit coverage in `src/output.rs` and
   `src/cli`; daemon JSON-RPC, authentication, and framing limits are covered in
   `src/daemon/server` and `daemon_protocol_e2e.rs`.
@@ -80,8 +80,8 @@ symlinks or ordinary files at that path.
   its workload succeeds and both transfers hash-match. RS-1 remains open: actor
   mailboxes and operation channels are still unbounded; see
   `benchmarks/README.md`.
-- `soulseek-rs-lib/examples/stress.rs` requires a local server; deterministic
+- `slsk-lib/examples/stress.rs` requires a local server; deterministic
   frame-draw and message-parse benchmarks run under `cargo bench`, outside
   `make test`. Coverage and mutation tools are not installed.
-- Vendored IGD (`soulseek-rs/src/port_mapping/igd/`) derives from
+- Vendored IGD (`slsk/src/port_mapping/igd/`) derives from
   https://github.com/dariusc93/rust-igd version 0.17.1, modified here.

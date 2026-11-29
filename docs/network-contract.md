@@ -60,7 +60,7 @@ still lack
 aggregate admission control: that is outstanding work, not a claimed resource
 bound.
 
-The stress workload (`scripts/stress.sh`, `soulseek-rs-lib/examples/stress.rs`)
+The stress workload (`scripts/stress.sh`, `slsk-lib/examples/stress.rs`)
 reports its thread count and peak RSS for the **whole process**, which includes
 the mock peer swarm and local server fixture. Those numbers are a trend line,
 not the application's own resource use. `scripts/daemon_rss.sh` measures the

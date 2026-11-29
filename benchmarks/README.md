@@ -9,8 +9,8 @@ fixed number of iterations, reports the median of 21 batches in ns/iter, and
 needs no server. Neither is part of `make test` or CI.
 
 ```sh
-cargo bench -p soulseek-rs-lib --bench message_parse
-cargo bench -p soulseek-rs --features fixtures --bench tui_frame
+cargo bench -p slsk-lib --bench message_parse
+cargo bench -p slsk --features fixtures --bench tui_frame
 ```
 
 ## Concurrency benchmark
@@ -167,5 +167,5 @@ not comparable with the daemon figures above.
 ## Requirements
 
 A soulfind binary (`SOULFIND_BIN`, defaulted in `scripts/stress.sh`), or
-`SOULSEEK_TEST_SERVER=host:port` to point at a running server. The script raises
+`SLSK_TEST_SERVER=host:port` to point at a running server. The script raises
 the descriptor limit — a swarm holds a lot of sockets open.

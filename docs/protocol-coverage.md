@@ -1,7 +1,7 @@
 # Soulseek protocol coverage
 
 What this client speaks, and where each message is proven to work. "e2e" means
-a test in `soulseek-rs-lib/tests/e2e.rs` drives it against a real server
+a test in `slsk-lib/tests/e2e.rs` drives it against a real server
 (soulfind) or a real peer; "unit" means the encoder or parser is tested on its
 own, which is all some messages can have — a server we do not run may never
 send them.

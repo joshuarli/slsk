@@ -1,8 +1,8 @@
 # The daemon control protocol
 
-`soulseek-rs daemon` stays logged in and answers JSON-RPC over a socket, so
+`slsk daemon` stays logged in and answers JSON-RPC over a socket, so
 several clients can share one Soulseek session. The machine-readable contract
-is [`openrpc.json`](../soulseek-rs/docs/openrpc.json), an [OpenRPC](https://open-rpc.org)
+is [`openrpc.json`](../slsk/docs/openrpc.json), an [OpenRPC](https://open-rpc.org)
 document and the JSON-RPC counterpart to OpenAPI. Point a client generator at it,
 or at a running daemon via `rpc.discover`, and you have a client in your
 language.
@@ -37,7 +37,7 @@ TCP always requires the token, and a token that *is* offered is always
 checked, on either transport, so a wrong one never passes. Failed attempts
 sleep one second. The token is 256 bits from the OS, generated on first start
 and reused across restarts so existing clients keep working;
-`soulseek-rs daemon token` prints it.
+`slsk daemon token` prints it.
 
 There is no transport encryption and this build has no TLS support. Plaintext
 TCP is loopback-only: a non-loopback `--bind` is rejected with a clear error
@@ -45,8 +45,8 @@ before the listener opens. Reach a loopback bind from another machine over an
 encrypted tunnel (for example SSH port forwarding). Native Soulseek protocol
 traffic is a separate transport and is not encrypted by this choice.
 
-`<state-dir>` is `$SOULSEEK_STATE_DIR`, else the platform data directory
-(`~/.local/share/soulseek-rs/state` on Linux and macOS).
+`<state-dir>` is `$SLSK_STATE_DIR`, else the platform data directory
+(`~/.local/share/slsk/state` on Linux and macOS).
 
 ### The handshake
 
@@ -211,7 +211,7 @@ client sees.
 ## A session by hand
 
 ```console
-$ nc -U ~/.local/share/soulseek-rs/state/daemon.sock
+$ nc -U ~/.local/share/slsk/state/daemon.sock
 {"jsonrpc":"2.0","id":1,"method":"auth","params":{"protocol":1}}
 {"jsonrpc":"2.0","id":1,"result":{"protocol":1,"daemon_version":"19.1.0","username":"you"}}
 {"jsonrpc":"2.0","id":2,"method":"search.start","params":{"query":"aphex twin"}}

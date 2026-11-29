@@ -4,4 +4,4 @@
 .claude/
 
 # PTY failure bundles written beside the package manifest
-/soulseek-rs/target/
+/slsk/target/

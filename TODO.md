@@ -23,7 +23,7 @@ Next: 28
 ### SOUL-27 · P3 · Brokered peer replies still use the stale session sender
 
 - **Area:** Recovery and error propagation
-- **Where:** soulseek-rs-lib/src/client/operations/peers.rs:87-99,131-159
+- **Where:** slsk-lib/src/client/operations/peers.rs:87-99,131-159
 - **Problem:** SOUL-23 moved report_cant_connect onto the stable server actor handle, but PeerConnectFailed still clones ctx.server_sender and discards send errors. That sender belongs to the dispatcher of the current connection; during the gap between a server disconnect and the next dispatcher, CantConnectToPeer and ConnectToPeer are sent into a receiver nobody reads and silently lost. Other operations-loop callers of ctx.server_sender share the pattern. Proven by source flow against SOUL-23's fix; no reconnect reproduction was run.
 - **Recommendation:** Route these reply sends through the same server_actor_handle installed by SOUL-23 so the actor replays them until a session is live, and surface send failures. Audit the remaining ctx.server_sender clones for the same stale-window loss.
 - **Fix with:** lifecycle-concurrency

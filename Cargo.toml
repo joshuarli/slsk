@@ -1,5 +1,5 @@
 [workspace]
-members = ["soulseek-rs-lib", "soulseek-rs"]
+members = ["slsk-lib", "slsk"]
 resolver = "2"
 
 [workspace.package]
@@ -8,7 +8,7 @@ authors = ["Michel de Graaf"]
 edition = "2024"
 rust-version = "1.91"
 license = "MIT"
-repository = "https://github.com/michel/soulseek-rs"
+repository = "https://github.com/joshuarli/slsk"
 homepage = "https://re-invention.nl/soulseek-rs/"
 
 # The v6.0.0 release binaries shipped unstripped: the Linux archives were

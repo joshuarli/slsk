@@ -16,7 +16,7 @@ set -eu
 cd "$(dirname "$0")/.."
 
 SOULFIND_BIN="${SOULFIND_BIN:-$PWD/.work/tmp/soulfind/bin/soulfind}"
-BIN="${SOULSEEK_BIN:-$PWD/target/debug/soulseek-rs}"
+BIN="${SLSK_BIN:-$PWD/target/debug/slsk}"
 WORK="${DAEMON_RSS_WORK:-$PWD/.work/tmp/daemon-rss}"
 OUT="${DAEMON_RSS_OUT:-$WORK/daemon-rss.json}"
 ROUNDS="${DAEMON_RSS_ROUNDS:-8}"
@@ -28,7 +28,7 @@ if [ ! -x "$SOULFIND_BIN" ]; then
     exit 2
 fi
 if [ ! -x "$BIN" ]; then
-    printf 'daemon-rss: no client at %s — set SOULSEEK_BIN\n' "$BIN" >&2
+    printf 'daemon-rss: no client at %s — set SLSK_BIN\n' "$BIN" >&2
     exit 2
 fi
 
@@ -83,13 +83,13 @@ if ! "$HELPER" ready 127.0.0.1 "$SERVER_PORT" 10; then
     exit 3
 fi
 
-SOULSEEK_STATE_DIR="$WORK/seed-state" "$BIN" --no-config --quiet \
+SLSK_STATE_DIR="$WORK/seed-state" "$BIN" --no-config --quiet \
     --server "127.0.0.1:$SERVER_PORT" --username rssseed --password pw \
     --listener-port "$SEED_LISTEN" --shared-dir "$WORK/seed-share" \
     --download-dir "$WORK/seed-downloads" daemon > "$WORK/seed.log" 2>&1 &
 pids="$pids $!"
 
-SOULSEEK_STATE_DIR="$WORK/load-state" "$BIN" --no-config --quiet \
+SLSK_STATE_DIR="$WORK/load-state" "$BIN" --no-config --quiet \
     --server "127.0.0.1:$SERVER_PORT" --username rssload --password pw \
     --listener-port "$LOAD_LISTEN" --shared-dir "$WORK/load-share" \
     --download-dir "$WORK/load-downloads" daemon > "$WORK/load.log" 2>&1 &

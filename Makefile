@@ -1,4 +1,4 @@
-NAME       := soulseek-rs
+NAME       := slsk
 HOST       := $(shell rustc -vV | awk '/^host:/ {print $$2}')
 TARGET     ?= $(subst -unknown-linux-gnu,-unknown-linux-musl,$(HOST))
 TARGET_ENV := $(shell printf '%s' "$(TARGET)" | tr '[:lower:]-' '[:upper:]_')
@@ -13,7 +13,7 @@ build:
 test:
 	@mkdir -p .work/tmp
 	TMPDIR="$(CURDIR)/.work/tmp" $(call cargo,test) test --quiet
-	TMPDIR="$(CURDIR)/.work/tmp" $(call cargo,test) test -p soulseek-rs --features fixtures --test tui_snapshots --quiet
+	TMPDIR="$(CURDIR)/.work/tmp" $(call cargo,test) test -p slsk --features fixtures --test tui_snapshots --quiet
 
 check:
 	@mkdir -p .work/tmp

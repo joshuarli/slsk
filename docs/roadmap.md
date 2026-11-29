@@ -30,22 +30,22 @@ not a proven resource budget.
 1. **UP-1** Upload admission and lifecycle: no recursive lock on brokered-cap
    rejection; queue rejection sends a protocol denial and frees no slot;
    pending-serve expiry removes the matching upload job. Acceptance:
-   `cargo test -p soulseek-rs-lib --lib client` with new regression tests on
+   `cargo test -p slsk-lib --lib client` with new regression tests on
    reachable production branches. Owner: `campaign/uploads`.
 2. **FR-1** Framing: consistent payload/header/buffer accounting; drain does not
    swallow capacity errors after consuming bytes; socket-level tests for
    boundaries, fragmentation, coalescing, and EOF. Acceptance:
-   `cargo test -p soulseek-rs-lib --lib message::message_reader` and actor
+   `cargo test -p slsk-lib --lib message::message_reader` and actor
    tests. Owner: `campaign/framing`.
 3. **SH-1** Share serving: no blocking open on a replaced FIFO; precise root
    anchoring policy with descriptor-based identity preserved. Acceptance:
-   `cargo test -p soulseek-rs-lib --lib shares` with a deadline regression.
+   `cargo test -p slsk-lib --lib shares` with a deadline regression.
    Owner: `campaign/shares`.
 4. **ST-1** Local startup and settings: fresh headless daemon creates its
    default share directory and actually shares; config get/set and daemon
    control work despite an invalid listener/mapping combination; transient
    outages recover without restarting. Acceptance:
-   `cargo test -p soulseek-rs --lib` plus targeted CLI tests.
+   `cargo test -p slsk --lib` plus targeted CLI tests.
    Owner: `campaign/startup`.
 5. **TR-1** Transport and mapping: bind the validated socket addresses;
    NAT-PMP renewals validate granted port and lifetime. Acceptance: targeted
@@ -62,7 +62,7 @@ not a proven resource budget.
 
 ### Needs environment
 
-- A local soulfind for server-backed verification (`SOULSEEK_E2E_REQUIRED=1`).
+- A local soulfind for server-backed verification (`SLSK_E2E_REQUIRED=1`).
   The run after the closure work failed only in
   `json_records_carry_every_extra_field_the_readme_names`, a login timeout that
   reproduces on the pre-campaign commit; the rest passed. A host with more

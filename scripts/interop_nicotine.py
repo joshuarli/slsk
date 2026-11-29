@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Drive headless Nicotine+ against a running soulseek-rs daemon.
+"""Drive headless Nicotine+ against a running slsk daemon.
 
 This is the independent-client half of the NX-1 interoperability check. It
 logs in as NICOTINE_USER, browses RUST_USER's shares through a real Soulseek
@@ -8,7 +8,7 @@ transfer reaches `Finished`.
 
 Prerequisites:
   * A soulfind server at SOULFIND_ADDR (default 127.0.0.1:55002).
-  * A soulseek-rs daemon logged in as RUST_USER (default rustshare), listening
+  * A slsk daemon logged in as RUST_USER (default rustshare), listening
     on a reachable address and sharing RUST_SHARE_DIR.
   * A Python environment with pynicotine installed (NICOTINE_PYTHON).
 

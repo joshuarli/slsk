@@ -34,4 +34,4 @@ for arg in "$@"; do
   esac
 done
 
-exec cargo run --release --quiet -p soulseek-rs-lib --example stress
+exec cargo run --release --quiet -p slsk-lib --example stress

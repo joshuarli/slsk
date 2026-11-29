@@ -769,7 +769,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "e3a9fe34e3e7a50316060351f37187a3f546bce95496156754b601a5fa71b76e"
 
 [[package]]
-name = "soulseek-rs"
+name = "slsk"
 version = "19.1.0"
 dependencies = [
  "deser",
@@ -787,14 +787,14 @@ dependencies = [
  "rustix",
  "schemars",
  "serde_json",
- "soulseek-rs-lib",
+ "slsk-lib",
  "tempfile",
  "unicode-width",
  "xmltree",
 ]
 
 [[package]]
-name = "soulseek-rs-lib"
+name = "slsk-lib"
 version = "19.1.0"
 dependencies = [
  "libc",
