@@ -232,11 +232,6 @@ impl Client {
 
     /// Ask `username` where the file we queued with them sits (peer code 51).
     ///
-    /// The answer arrives asynchronously and lands on the download, readable
-    /// through [`Client::downloads`] as its queue position. A peer we have no
-    /// connection to is resolved and the request delivered once it is up, the
-    /// same way a browse request is.
-    ///
     /// # Errors
     /// [`crate::SoulseekRs::NotConnected`] when there is no server connection,
     /// or [`crate::SoulseekRs::LockPoisoned`] if the client state is poisoned.

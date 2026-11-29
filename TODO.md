@@ -47,12 +47,3 @@ Next: 27
 - **Effort:** M
 - **Design:** docs/rfc/SOUL-10-decide-the-supported-distribution-contract.md
 
-### SOUL-26 · P3 · Broken rustdoc link fails a strict library doc build
-
-- **Area:** Documentation build
-- **Where:** soulseek-rs-lib/src/client/social.rs:234; soulseek-rs-lib/src/client/mod.rs
-- **Problem:** The queue-position doc links to Client::downloads, which does not exist. RUSTDOCFLAGS="-D rustdoc::broken_intra_doc_links" cargo doc -p soulseek-rs-lib --no-deps exits 101 with 'unresolved link to Client::downloads'. Proven by the command.
-- **Recommendation:** Point the link at the real accessor or use plain text, then rerun the strict doc build.
-- **Fix with:** none
-- **Effort:** S
-
