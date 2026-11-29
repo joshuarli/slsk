@@ -193,6 +193,65 @@ fn a_reply_sent_right_before_the_peer_hangs_up_is_still_delivered() {
 }
 
 #[test]
+fn disconnect_drops_partial_frames_before_the_next_socket() {
+    use std::io::Read;
+
+    let (mut actor, _rx, _old_far_end) = connected_actor();
+    actor.pending_write.extend_from_slice(&[9, 0, 0, 0, 1, 2, 3]);
+    actor.reader = MessageReader::new_with_buffer(vec![7, 0, 0, 0, 4, 5]);
+
+    actor.disconnect();
+
+    assert!(
+        actor.pending_write.is_empty(),
+        "a partly written frame must not survive onto a new socket"
+    );
+    assert_eq!(
+        actor.reader.buffer_len(),
+        0,
+        "a partial inbound frame must not be read as the next session's prefix"
+    );
+
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let address = listener.local_addr().unwrap();
+    let client = TcpStream::connect(address).unwrap();
+    client.set_nonblocking(true).unwrap();
+    let (mut far_end, _) = listener.accept().unwrap();
+    far_end
+        .set_read_timeout(Some(Duration::from_millis(200)))
+        .unwrap();
+    actor.stream = Some(client);
+    actor.connection_state = ConnectionState::Connected;
+
+    let message = Message::new()
+        .write_int32(51)
+        .write_string("song.mp3")
+        .clone();
+    let frame = message.get_buffer();
+    actor.handle_message(PeerMessage::SendMessage(message));
+
+    let mut received = Vec::new();
+    let mut scratch = [0u8; 1024];
+    let deadline = Instant::now() + Duration::from_secs(2);
+    while received.len() < frame.len() && Instant::now() < deadline {
+        match far_end.read(&mut scratch) {
+            Ok(0) => break,
+            Ok(n) => received.extend_from_slice(&scratch[..n]),
+            Err(ref e)
+                if matches!(
+                    e.kind(),
+                    io::ErrorKind::WouldBlock | io::ErrorKind::TimedOut
+                ) => {}
+            Err(e) => panic!("reading the new socket: {e}"),
+        }
+    }
+    assert_eq!(
+        received, frame,
+        "the new socket must start at a frame boundary"
+    );
+}
+
+#[test]
 fn a_retired_actor_reporting_an_error_reports_a_clean_close() {
     let (mut actor, rx, _far_end) = connected_actor();
 

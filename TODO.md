@@ -1,15 +1,6 @@
 Prefix: SOUL
 Next: 27
 
-### SOUL-24 · P2 · Peer actor carries stale pending_write bytes across a reconnect
-
-- **Area:** Peer transport lifecycle
-- **Where:** soulseek-rs-lib/src/actor/peer_actor.rs:895-902; soulseek-rs-lib/src/actor/server_actor.rs:707
-- **Problem:** disconnect() clears the peer stream and state but not pending_write, while the server actor now clears its equivalent queue. A partially written frame held as backpressure can be flushed onto a new socket after reconnect, mixing bytes from two sessions. Proven structurally; no reconnect reproduction was run.
-- **Recommendation:** Clear pending_write and related backpressure state in peer_actor::disconnect(), and add a regression that disconnects mid-frame, reconnects, and asserts the new socket starts at a frame boundary.
-- **Fix with:** lifecycle-concurrency
-- **Effort:** S
-
 ### SOUL-25 · P2 · Locally restored paused downloads cannot be resumed
 
 - **Area:** Durable transfer state

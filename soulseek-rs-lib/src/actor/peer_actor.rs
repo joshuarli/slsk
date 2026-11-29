@@ -901,6 +901,8 @@ impl PeerActor {
         self.connection_state = ConnectionState::Disconnected;
         self.browse_requests = 0;
         self.folder_requests = 0;
+        self.pending_write.clear();
+        self.reader = MessageReader::new();
 
         if self.disconnect_reported {
             return;
