@@ -295,14 +295,20 @@ The one-shot commands follow three rules, so they compose with other tools:
 
 ```bash
 soulseek-rs search <QUERY>                # print matching files
+soulseek-rs searches list|results|forget  # searches this session already ran
 soulseek-rs download <USER> <PATH>        # fetch one known file
 soulseek-rs download --stdin              # fetch files listed on stdin
 soulseek-rs get <QUERY>                   # search, pick, and download
+soulseek-rs transfer list [--kind upload] # queue state, progress and verdict
+soulseek-rs transfer pause|resume|remove <USER> <PATH>
 soulseek-rs transfer cancel <USER> <PATH> # stop a download or upload
+soulseek-rs transfer slots <N>            # set the upload slot cap
 soulseek-rs wish add|remove|list <QUERY>  # keep looking for something
-soulseek-rs wish run                      # search every stored wish once
+soulseek-rs wish run|interval             # sweep wishes, or print their interval
+soulseek-rs privileges check|own          # refresh or read privileged status
 soulseek-rs browse <USER>                 # list a user's shared files
 soulseek-rs room list                     # public rooms and user counts
+soulseek-rs room join|leave <ROOM>        # join or leave for this session
 soulseek-rs room say <ROOM> <MESSAGE>     # post to a room
 soulseek-rs room listen <ROOM>            # stream room messages and joins
 soulseek-rs message send <USER> <TEXT>    # send a private message
@@ -342,11 +348,13 @@ account of its own can still ask whether one is running. `shares status` and
 `shares reindex` are not among them, because reporting what the network sees
 means logging in and scanning the folders.
 
-Seven commands perform an action and print nothing, answering with their exit
-code alone: `room say`, `message send`, `shares add`, `shares remove`,
-`wish remove`, `transfer cancel` and `daemon stop`. `room listen`, `message read` and `serve`
-stream records until `--duration` seconds pass or, with `--follow`, until
-interrupted. The rest print records and exit.
+Several commands perform an action and print nothing, answering with their exit
+code alone: `room say`, `room join`, `room leave`, `message send`, `shares add`,
+`shares remove`, `wish remove`, `privileges check`,
+`transfer cancel|pause|resume|remove` and `daemon stop`. Exit 4 from a transfer
+action means no such transfer existed; exit 0 means it was changed. `room listen`,
+`message read` and `serve` stream records until `--duration` seconds pass or,
+with `--follow`, until interrupted. The rest print records and exit.
 
 #### Record shapes
 
@@ -356,8 +364,13 @@ text are replaced with spaces so a record is always exactly one line):
 
 ```
 search           user   size    bitrate         path
+searches list    files  query
 browse           user   size    path
 download / get   local-path
+transfer list    user   status  bytes           path
+privileges own   user   seconds
+wish interval    seconds
+transfer slots   slots
 room list        users  room
 room users       user
 room listen      type   room    user            message
@@ -376,16 +389,22 @@ portmap          ok|failed      backend         external
 
 `room listen`'s `type` is `message`, `join` or `leave`; a join or leave leaves
 the message field empty. `serve`'s `status` is `queued`, `uploading`,
-`completed`, `cancelled` or `failed`. `user`'s `status` is `online`, `away` or
-`offline`, and any field the server did not answer prints as `-`.
+`completed`, `cancelled` or `failed`. `transfer list`'s `status` is `queued`,
+`in_progress`, `paused`, `completed`, `cancelled`, `failed` or `timed_out` for
+downloads, and the upload set for `--kind upload`; `bytes` is null when
+progress was not reported, and `reason` carries the failure text when there is
+one. `user`'s `status` is `online`, `away` or `offline`, and
+any field the server did not answer prints as `-`.
 
 `--json` carries more than text does:
 
 | Command            | Extra fields                                                                                                                    |
 | ------------------ | ------------------------------------------------------------------------------------------------------------------------------- |
-| `search`           | `sample_rate`, `bit_depth`, `duration`, `slots`, `speed`, `free_slot`                                                           |
-| `browse`           | `directory`, `bitrate`, `duration`                                                                                                                     |
+| `search`           | `format`, `sample_rate`, `bit_depth`, `duration`, `slots`, `speed`, `free_slot`                                                  |
+| `browse`           | `format`, `directory`, `bitrate`, `duration`                                                                                                           |
 | `download` / `get` | `user`, remote `path`, `size`, beside the local `file`                                                                          |
+| `transfer list`    | `direction`, `size`, `status`, `bytes`, `speed`, `queue_position`, `reason`                                                    |
+| `searches list`    | `files`, `started_secs_ago`                                                                                                     |
 | `whoami`           | `listening`, `listen_port`, `download_dir`, `privilege_seconds`                                                                 |
 | `user`             | `privileged`, `shared_folders`                                                                                                  |
 | `shares status`    | the `directories` array                                                                                                         |
@@ -414,6 +433,11 @@ soulseek-rs get "aphex twin xtal"
 soulseek-rs search "rjd2" --json \
   | jq -c 'select(.size > 5000000 and .free_slot)' \
   | soulseek-rs download --stdin
+
+# Highest quality available, then check what actually landed
+soulseek-rs search "rjd2" --json --lossless --sort quality > candidates.ndjson
+sed -n '1p' candidates.ndjson | soulseek-rs download --stdin --json
+soulseek-rs transfer list --json
 
 # Grab a peer's whole FLAC folder
 soulseek-rs browse someuser | grep -i '\.flac$' | soulseek-rs download --stdin

@@ -37,6 +37,7 @@ pub(super) fn example(spec: &CommandSpec, path: &[&str]) -> Vec<String> {
                 "MESSAGE" => "hello",
                 "KEY" => "username",
                 "SHELL" => "bash",
+                "SLOTS" => "4",
                 name => panic!("no example for {name}"),
             };
             args.push(value.to_string());

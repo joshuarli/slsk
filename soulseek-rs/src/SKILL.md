@@ -94,13 +94,29 @@ that form; the columns are a subset of the JSON keys.
 Each entry lists the keys of the objects it prints.
 
 **`search <query>`** — one object per matching file:
-`user`, `path`, `size`, `bitrate`, `sample_rate`, `bit_depth`, `duration`, `free_slot`, `slots`, `speed`.
-Filters: `--min-bitrate <kbps>`, `--free-slots`, `--exclude <term>` (repeatable),
-`--extension <ext>` (repeatable, dot optional), `--min-size <bytes>`,
-`--max-size <bytes>`. Also `-n/--limit` (0 means all) and
-`--sort best|size|bitrate|speed`. Every filter given has to be satisfied.
-Collects results for the whole `--search-timeout` window before printing
-anything.
+`user`, `path`, `format`, `size`, `bitrate`, `sample_rate`, `bit_depth`, `duration`, `free_slot`, `slots`, `speed`.
+`format` is the lowercase extension without the dot (`flac`, `mp3`, `wav`) or
+null; it is the machine-readable quality signal, so do not infer the format
+from the path. Filters: `--min-bitrate <kbps>`, `--free-slots`, `--lossless`,
+`--exclude <term>` (repeatable), `--extension <ext>` (repeatable, dot optional),
+`--min-size <bytes>`, `--max-size <bytes>`. Also `-n/--limit` (0 means all) and
+`--sort best|quality|size|bitrate|speed`, where `best` and `quality` both put
+lossless first, then bit depth, sample rate and bitrate. Every filter given has
+to be satisfied. Collects results for the whole `--search-timeout` window
+before printing anything.
+
+**`searches list`** — one object per search this session knows: `query`,
+`files`, `started_secs_ago` (null for a local session, which started them all).
+Use it before `searches results` so you never repeat a query the server already
+answered.
+
+**`searches results <query>`** — the files an earlier search collected, in the
+same records `search` emits, ranked best first. The query must match one the
+session ran. Exit 4 when the search is unknown or collected nothing.
+
+**`searches forget <query>`** — drop a search and its results everywhere in
+the session. Prints nothing; exit 0 is confirmation, exit 4 means no such
+search.
 
 **`download <user> <path> [--size N]`** or **`download --stdin`** — one object
 per finished transfer: `user`, `path`, `size`, `file` (the local path written).
@@ -108,16 +124,40 @@ per finished transfer: `user`, `path`, `size`, `file` (the local path written).
 `<file>.part` behind; re-running the same command resumes from it rather than
 starting over, so retrying a failed download is cheap.
 
+**`transfer list [--kind download|upload]`** — one object per transfer the
+session knows: `user`, `path`, `direction`, `size`, `status`, `bytes`, `speed`,
+`queue_position`, `reason`. `bytes` is null when the library did not report
+progress, which is the normal case for a failed download. Download statuses are
+`queued`, `in_progress`, `paused`, `completed`, `cancelled`, `failed`,
+`timed_out`; uploads use `queued`, `uploading`, `completed`, `cancelled`,
+`failed`. An empty queue prints nothing and exits 0 — that is a state, not a
+failure. This is how you find out which files of a batch actually landed without
+parsing stderr.
+
+**`transfer pause <user> <path>`**, **`transfer resume <user> <path>`**,
+**`transfer remove <user> <path>`** — hold a download, start it again, or stop
+it and delete its partial file. `transfer remove --queued` removes only the
+queue place and keeps the partial file. Each prints nothing; exit 0 is
+confirmation, exit 4 means no such transfer. A one-shot `download` owns the
+transfer until it returns, so these are for a daemon-backed session.
+
 **`transfer cancel <user> <path>`** — stop a download (queued or in progress;
 its `<file>.part` is deleted) or an upload being served. Prints nothing; exit 0
-is the confirmation, exit 4 means nothing by that name was in flight. Only
-useful against a daemon, since a one-shot `download` ends with its own run.
+is the confirmation, exit 4 means nothing by that name was in flight.
+
+**`transfer slots <SLOTS>`** — set how many uploads run at once on this
+session; prints `slots`. A session starts with 2 unless configured otherwise.
 
 **`get <query>`** — search, pick, and download in one step. `--pick
 best|first|all`, `-n/--limit`, plus every filter `search` accepts. Use it when
 any copy will do. It ranks on lossless format, bit depth, sample rate, and
 bitrate, so it cannot tell a remix from its original: for a named track or
 version, search and choose yourself.
+
+**`privileges check`** — ask the server to refresh this account's privilege
+status. Prints nothing; exit 0 means the request went out, not that the account
+is privileged. **`privileges own`** — one object: `user`, `seconds`. `seconds`
+is null when the server has not answered yet, not zero.
 
 **`wish list`** — one object per standing search: `query`.
 **`wish add <query>`** and **`wish remove <query>`** — change the wishlist in
@@ -129,10 +169,14 @@ runs one stored wish (it must already be on the list), and every `search` filter
 applies. Exit 4 when no wish matched anything. Use this when the user wants
 something that is not on the network right now: add it as a wish, then run the
 wishlist later rather than repeating the same search.
+**`wish interval`** — one object: `seconds`, the session's current interval
+between wishlist sweeps. It is the server's announced value when the server sent
+one; a local session uses the library's fallback.
 
 **`browse <user>`** — one object per file the peer shares: `user`, `directory`,
-`path`, `size`, `bitrate`, `duration`. The last two are `null` when the peer
-advertises no audio attributes for the file.
+`path`, `format`, `size`, `bitrate`, `duration`. `format` is the lowercase
+extension, or null. The last two are `null` when the peer advertises no audio
+attributes for the file.
 
 **`user <name>`** — one object: `user`, `status` (`online`/`away`/`offline`),
 `privileged`, `average_speed`, `shared_files`, `shared_folders`. Any field may
@@ -164,6 +208,9 @@ the password stored on this machine; the account itself is untouched, and the
 next start asks for it again.
 
 **`room list`** — `room`, `users`.
+**`room join <room>`** and **`room leave <room>`** — join or leave a room for
+this session. Prints nothing; exit 0 is confirmation. A joined room stays
+joined on a daemon until you leave it.
 **`room users <room>`** — `room`, `user`, `status`, `average_speed`,
 `shared_files`, `shared_folders`, `slots_full`, `country`. Everything but
 `room` and `user` is `null` when the server sent no statistics for that
@@ -265,6 +312,28 @@ soulseek-rs user someuser --json
 `download --stdin` reads whole records, so filtering with `jq` and piping back
 is the normal way to be selective.
 
+## Highest quality, then observe the batch
+
+A quality choice is a field, not a guess at filename spelling. Narrow with
+`--lossless` (or `jq 'select(.format == "flac")'`), then use `--sort quality`
+to put lossless first and break ties by bit depth, sample rate and bitrate.
+Fall back to 320 kbps only when no lossless copy was found; `search` exit 4
+means widen the query, not lower the bar.
+
+```bash
+soulseek-rs search 'rtj run the jewels' --json --lossless --sort quality \
+  | jq -c 'select(.free_slot)' > picks.ndjson
+wc -l picks.ndjson                       # how many candidates survived
+sed -n '1p' picks.ndjson > one.ndjson    # pick by line, never retype the path
+soulseek-rs download --stdin --json < one.ndjson
+soulseek-rs transfer list --json          # did it land? what is still queued?
+```
+
+Against a daemon, `transfer list` is the shared source of truth for a whole
+batch: poll it for `status` and `bytes` instead of parsing stderr. `failed` and
+`timed_out` rows mean take the next candidate you already saved; do not retry
+the same peer.
+
 ## Searching: widen by rungs, then match back
 
 Soulseek matches your query against the filenames peers happen to have on
@@ -332,7 +401,9 @@ the safe one: a peer who blocks you is gone for good.
 
 The other cost is your own. A list of thirty tracks can be done for a handful
 of commands or for millions of tokens, and the difference is how much of each
-result set you read. Narrow first, then read what is left.
+result set you read. Narrow first, then read what is left. After queueing,
+`transfer list --json` is the record of what actually landed; a failed transfer
+is a row with `status` set to `failed` or `timed_out`.
 
 ### Before you start: are you sharing anything?
 

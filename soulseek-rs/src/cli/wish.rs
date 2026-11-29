@@ -44,6 +44,7 @@ pub enum WishCommand {
     Remove { query: String },
     List,
     Run(WishRunArgs),
+    Interval,
 }
 
 impl WishCommand {
@@ -60,6 +61,7 @@ impl WishCommand {
             },
             CommandId::WishList => Self::List,
             CommandId::WishRun => Self::Run(WishRunArgs::from_parsed(parsed)?),
+            CommandId::WishInterval => Self::Interval,
             _ => return Err(internal(id)),
         })
     }
@@ -124,6 +126,11 @@ pub fn spec() -> CommandSpec {
         .option(LIMIT)
         .option(SORT),
     )
+    .subcommand(command(
+        CommandId::WishInterval,
+        "interval",
+        "Print how often the server re-runs wishes",
+    ))
     .requires_subcommand()
     .with_help()
 }

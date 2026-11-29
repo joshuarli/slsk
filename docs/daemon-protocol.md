@@ -171,6 +171,43 @@ you care to wait. Decide the window yourself, then read `search.results`. This
 is deliberate: a client's search window must not be time the daemon spends not
 answering everybody else.
 
+## CLI equivalents
+
+Every RPC method has a one-shot command, so an agent never needs to write a
+socket client to drive a session. The CLI is a client of this protocol like any
+other; with a daemon attached it reads and changes the same state the next
+client sees.
+
+| Method | Command |
+| --- | --- |
+| `auth`, `rpc.discover` | implicit on connect |
+| `account.password` | `account password` |
+| `browse.user` | `browse` |
+| `daemon.status`, `daemon.stop` | `daemon status`, `daemon stop` |
+| `download.cancel` | `transfer cancel` |
+| `download.list` | `transfer list` |
+| `download.pause`, `download.resume` | `transfer pause`, `transfer resume` |
+| `download.remove`, `download.remove_queued` | `transfer remove [--queued]` |
+| `download.set_dir` | `config set download_dir` |
+| `download.start` | `download` |
+| `event.*` | `room listen`, `message read`, `serve` (streaming commands) |
+| `message.history`, `message.send` | `message read`, `message send` |
+| `privileges.check`, `privileges.own` | `privileges check`, `privileges own` |
+| `room.join`, `room.leave` | `room join`, `room leave` |
+| `room.list_request` | `room list` |
+| `room.members`, `room.member_stats` | `room users` |
+| `room.say` | `room say` |
+| `search.forget`, `search.list`, `search.results` | `searches forget`, `searches list`, `searches results` |
+| `search.start` | `search`, `get` |
+| `search.wishlist` | `wish run`, `serve --wishlist` |
+| `search.wishlist_interval` | `wish interval` |
+| `shares.files`, `shares.reindex`, `shares.status` | `shares files`, `shares reindex`, `shares status` |
+| `shares.set` | `shares add`, `shares remove` |
+| `upload.cancel` | `transfer cancel` |
+| `upload.list`, `upload.slots` | `transfer list --kind upload`, `transfer slots` |
+| `user.info`, `user.request` | `user` |
+| `user.watch`, `user.unwatch`, `user.watched` | `watch add`, `watch remove`, `watch list` |
+
 ## A session by hand
 
 ```console

@@ -61,6 +61,8 @@ pub enum RoomCommand {
     Say { room: String, message: String },
     Users { room: String, timeout: u64 },
     Listen { room: String, duration: u64, follow: bool },
+    Join { room: String },
+    Leave { room: String },
 }
 
 impl RoomCommand {
@@ -84,6 +86,12 @@ impl RoomCommand {
                 room: parsed.required_string(0)?,
                 duration: parsed.u64(&DURATION)?.unwrap_or(30),
                 follow: parsed.flag(&FOLLOW),
+            },
+            CommandId::RoomJoin => Self::Join {
+                room: parsed.required_string(0)?,
+            },
+            CommandId::RoomLeave => Self::Leave {
+                room: parsed.required_string(0)?,
             },
             _ => return Err(internal(id)),
         })
@@ -143,6 +151,28 @@ pub fn spec() -> CommandSpec {
             })
             .option(DURATION)
             .option(FOLLOW),
+        )
+        .subcommand(
+            command(CommandId::RoomJoin, "join", "Join a room for this session")
+                .positional(PositionalSpec {
+                    name: "ROOM",
+                    required: true,
+                    repeatable: false,
+                    help: "Room to join",
+                }),
+        )
+        .subcommand(
+            command(
+                CommandId::RoomLeave,
+                "leave",
+                "Leave a room this session joined",
+            )
+            .positional(PositionalSpec {
+                name: "ROOM",
+                required: true,
+                repeatable: false,
+                help: "Room to leave",
+            }),
         )
         .requires_subcommand()
         .with_help()

@@ -9,6 +9,7 @@ pub mod account;
 pub mod completions;
 pub mod daemon;
 pub mod peer;
+pub mod privileges;
 pub mod settings;
 pub mod skills;
 pub mod social;
@@ -17,7 +18,8 @@ pub mod wish;
 
 use crate::api::SessionApi;
 use crate::cli::{
-    AccountCommand, Commands, MessageCommand, RoomCommand, TransferCommand,
+    AccountCommand, Commands, MessageCommand, RoomCommand, SearchesCommand,
+    TransferCommand,
 };
 use crate::output::{CliError, CliResult, Exit, Out, PortmapRecord};
 use crate::port_mapping::{self, MappingPolicy, PortMapper};
@@ -315,12 +317,43 @@ pub fn run(ctx: &Ctx, command: Commands) -> CliResult {
 fn dispatch(ctx: &Ctx, command: Commands) -> CliResult {
     match command {
         Commands::Search(args) => transfer::search(ctx, &args),
+        Commands::Searches(SearchesCommand::List) => {
+            transfer::searches_list(ctx)
+        }
+        Commands::Searches(SearchesCommand::Results { query }) => {
+            transfer::searches_results(ctx, &query)
+        }
+        Commands::Searches(SearchesCommand::Forget { query }) => {
+            transfer::searches_forget(ctx, &query)
+        }
         Commands::Download(args) => transfer::download(ctx, &args),
+        Commands::Transfer(TransferCommand::List { kind }) => {
+            transfer::list(ctx, kind)
+        }
+        Commands::Transfer(TransferCommand::Pause { user, path }) => {
+            transfer::pause(ctx, &user, &path)
+        }
+        Commands::Transfer(TransferCommand::Resume { user, path }) => {
+            transfer::resume(ctx, &user, &path)
+        }
+        Commands::Transfer(TransferCommand::Remove { user, path, queued }) => {
+            transfer::remove(ctx, &user, &path, queued)
+        }
         Commands::Transfer(TransferCommand::Cancel { user, path }) => {
             transfer::cancel(ctx, &user, &path)
         }
+        Commands::Transfer(TransferCommand::Slots { slots }) => {
+            transfer::slots(ctx, slots)
+        }
         Commands::Get(args) => transfer::get(ctx, &args),
         Commands::Browse(args) => social::browse(ctx, &args),
+        Commands::Wish(crate::cli::WishCommand::Interval) => wish::interval(ctx),
+        Commands::Privileges(crate::cli::PrivilegesCommand::Check) => {
+            privileges::check(ctx)
+        }
+        Commands::Privileges(crate::cli::PrivilegesCommand::Own) => {
+            privileges::own(ctx)
+        }
         Commands::Room(RoomCommand::List { timeout }) => {
             social::room_list(ctx, Duration::from_secs(timeout))
         }
@@ -335,6 +368,12 @@ fn dispatch(ctx: &Ctx, command: Commands) -> CliResult {
             duration,
             follow,
         }) => social::room_listen(ctx, &room, listen_span(duration, follow)),
+        Commands::Room(RoomCommand::Join { room }) => {
+            social::room_join(ctx, &room)
+        }
+        Commands::Room(RoomCommand::Leave { room }) => {
+            social::room_leave(ctx, &room)
+        }
         Commands::Message(MessageCommand::Send { user, message }) => {
             social::message_send(ctx, &user, &message)
         }

@@ -210,6 +210,9 @@ impl Out {
 pub struct SearchRecord {
     pub user: String,
     pub path: String,
+    /// Lowercase file extension without the dot, when the path has one.
+    /// A machine-readable quality signal: `flac`, `mp3`, and so on.
+    pub format: Option<String>,
     pub size: u64,
     pub bitrate: Option<u32>,
     pub sample_rate: Option<u32>,
@@ -241,6 +244,7 @@ pub struct BrowseRecord {
     pub user: String,
     pub directory: String,
     pub path: String,
+    pub format: Option<String>,
     pub size: u64,
     pub bitrate: Option<u32>,
     pub duration: Option<u32>,
@@ -635,6 +639,91 @@ impl Record for PortmapRecord {
     }
 }
 
+/// One transfer in the session's queue, in either direction.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct TransferRecord {
+    pub user: String,
+    pub path: String,
+    /// `download` or `upload`.
+    pub direction: &'static str,
+    pub size: u64,
+    /// `queued`, `in_progress`, `paused`, `completed`, `cancelled`, `failed`,
+    /// or `timed_out`.
+    pub status: &'static str,
+    /// Bytes transferred, or null when the library did not report progress.
+    pub bytes: Option<u64>,
+    pub speed: f64,
+    pub queue_position: Option<u32>,
+    pub reason: Option<String>,
+}
+
+impl Record for TransferRecord {
+    fn text(&self) -> String {
+        format!(
+            "{}\t{}\t{}\t{}",
+            sanitize(&self.user),
+            self.status,
+            self.bytes
+                .map_or_else(|| "-".to_string(), |bytes| bytes.to_string()),
+            sanitize(&self.path)
+        )
+    }
+}
+
+/// One search the session remembers, with a count cheap enough to poll.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct SearchListRecord {
+    pub query: String,
+    pub files: usize,
+    pub started_secs_ago: Option<u64>,
+}
+
+impl Record for SearchListRecord {
+    fn text(&self) -> String {
+        format!("{}\t{}", self.files, sanitize(&self.query))
+    }
+}
+
+/// The account's privilege seconds as last reported by the server.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct PrivilegeRecord {
+    pub user: String,
+    pub seconds: Option<u32>,
+}
+
+impl Record for PrivilegeRecord {
+    fn text(&self) -> String {
+        match self.seconds {
+            Some(seconds) => format!("{}\t{}", sanitize(&self.user), seconds),
+            None => format!("{}\t-", sanitize(&self.user)),
+        }
+    }
+}
+
+/// A server-supplied interval, in seconds.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+pub struct IntervalRecord {
+    pub seconds: u64,
+}
+
+impl Record for IntervalRecord {
+    fn text(&self) -> String {
+        self.seconds.to_string()
+    }
+}
+
+/// The upload slot count now in force.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+pub struct SlotRecord {
+    pub slots: usize,
+}
+
+impl Record for SlotRecord {
+    fn text(&self) -> String {
+        self.slots.to_string()
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -643,6 +732,7 @@ mod tests {
         SearchRecord {
             user: "bob".into(),
             path: "@@dir\\01 - Track.mp3".into(),
+            format: Some("mp3".into()),
             size: 4096,
             bitrate: Some(320),
             sample_rate: Some(44_100),
@@ -773,6 +863,29 @@ mod tests {
         assert_eq!(json["slots"], 1);
         assert_eq!(json["speed"], 1000);
         assert_eq!(json["path"], "@@dir\\01 - Track.mp3");
+        assert_eq!(json["format"], "mp3");
+    }
+
+    #[test]
+    fn transfer_json_carries_the_state_an_agent_needs() {
+        let record = TransferRecord {
+            user: "bob".into(),
+            path: "dir\\track.flac".into(),
+            direction: "download",
+            size: 100,
+            status: "in_progress",
+            bytes: Some(40),
+            speed: 12.5,
+            queue_position: None,
+            reason: None,
+        };
+        let json = deser_value::to_value(&record).unwrap();
+        assert_eq!(json["direction"], "download");
+        assert_eq!(json["status"], "in_progress");
+        assert_eq!(json["bytes"], 40);
+        assert_eq!(json["speed"], 12.5);
+        assert!(json["queue_position"].is_null());
+        assert!(json["reason"].is_null());
     }
 
     #[test]
@@ -790,6 +903,7 @@ mod tests {
             user: "bob".into(),
             directory: "@@music".into(),
             path: "@@music\\a.flac".into(),
+            format: Some("flac".into()),
             size: 12,
             bitrate: Some(320),
             duration: None,

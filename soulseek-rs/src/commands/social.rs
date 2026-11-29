@@ -74,6 +74,7 @@ pub fn emit_listing(
             ctx.out.emit(&BrowseRecord {
                 user: user.to_string(),
                 directory: directory.name.clone(),
+                format: super::transfer::file_format(&file.name),
                 path,
                 size: file.size,
                 bitrate: file.attribute(super::transfer::ATTR_BITRATE),
@@ -131,6 +132,24 @@ pub fn room_list(ctx: &Ctx, timeout: Duration) -> CliResult {
             users: room.user_count,
         });
     }
+    Ok(())
+}
+
+pub fn room_join(ctx: &Ctx, room: &str) -> CliResult {
+    let session = Session::open(ctx)?;
+    session.client.join_room(room).map_err(|e| {
+        CliError::connection(format!("cannot join {room}: {e}"))
+    })?;
+    ctx.out.status(&format!("joined {room}"));
+    Ok(())
+}
+
+pub fn room_leave(ctx: &Ctx, room: &str) -> CliResult {
+    let session = Session::open(ctx)?;
+    session.client.leave_room(room).map_err(|e| {
+        CliError::connection(format!("cannot leave {room}: {e}"))
+    })?;
+    ctx.out.status(&format!("left {room}"));
     Ok(())
 }
 

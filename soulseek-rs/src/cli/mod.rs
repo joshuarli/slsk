@@ -19,8 +19,10 @@ mod get;
 mod help;
 mod message;
 mod parse;
+mod privileges;
 mod room;
 mod search;
+mod searches;
 mod serve;
 mod shares;
 mod skills;
@@ -43,12 +45,14 @@ pub use error::ParseError;
 pub use filter::{FilterArgs, Pick, SortKey};
 pub use get::GetArgs;
 pub use message::MessageCommand;
+pub use privileges::PrivilegesCommand;
 pub use room::RoomCommand;
 pub use search::SearchArgs;
+pub use searches::SearchesCommand;
 pub use serve::ServeArgs;
 pub use shares::SharesCommand;
 pub use skills::{SkillsArgs, SkillsCommand};
-pub use transfer::TransferCommand;
+pub use transfer::{TransferCommand, TransferKind};
 pub use user::UserArgs;
 pub use version::VERSION;
 pub use watch::WatchCommand;
@@ -138,11 +142,13 @@ impl Cli {
 #[non_exhaustive]
 pub enum Commands {
     Search(SearchArgs),
+    Searches(SearchesCommand),
     Download(DownloadArgs),
     Transfer(TransferCommand),
     Get(GetArgs),
     Browse(BrowseArgs),
     Wish(WishCommand),
+    Privileges(PrivilegesCommand),
     Room(RoomCommand),
     Message(MessageCommand),
     Serve(ServeArgs),
@@ -166,11 +172,22 @@ impl Commands {
     ) -> Result<Self, ParseError> {
         Ok(match id {
             CommandId::Search => Self::Search(SearchArgs::from_parsed(parsed)?),
+            CommandId::Searches
+            | CommandId::SearchesList
+            | CommandId::SearchesResults
+            | CommandId::SearchesForget => {
+                Self::Searches(SearchesCommand::from_parsed(id, parsed)?)
+            }
             CommandId::Download => {
                 Self::Download(DownloadArgs::from_parsed(parsed)?)
             }
             CommandId::Transfer
-            | CommandId::TransferCancel => {
+            | CommandId::TransferList
+            | CommandId::TransferPause
+            | CommandId::TransferResume
+            | CommandId::TransferRemove
+            | CommandId::TransferCancel
+            | CommandId::TransferSlots => {
                 Self::Transfer(TransferCommand::from_parsed(id, parsed)?)
             }
             CommandId::Get => Self::Get(GetArgs::from_parsed(parsed)?),
@@ -179,14 +196,22 @@ impl Commands {
             | CommandId::WishAdd
             | CommandId::WishRemove
             | CommandId::WishList
-            | CommandId::WishRun => {
+            | CommandId::WishRun
+            | CommandId::WishInterval => {
                 Self::Wish(WishCommand::from_parsed(id, parsed)?)
+            }
+            CommandId::Privileges
+            | CommandId::PrivilegesCheck
+            | CommandId::PrivilegesOwn => {
+                Self::Privileges(PrivilegesCommand::from_parsed(id, parsed)?)
             }
             CommandId::Room
             | CommandId::RoomList
             | CommandId::RoomSay
             | CommandId::RoomUsers
-            | CommandId::RoomListen => {
+            | CommandId::RoomListen
+            | CommandId::RoomJoin
+            | CommandId::RoomLeave => {
                 Self::Room(RoomCommand::from_parsed(id, parsed)?)
             }
             CommandId::Message | CommandId::MessageSend | CommandId::MessageRead => {
@@ -277,9 +302,10 @@ pub fn parse_server_address(server: &str) -> Result<(String, u16), String> {
 #[cfg(test)]
 mod tests {
     use super::{
-        Cli, Commands, Invocation, MessageCommand, ParseError, Pick, RoomCommand,
-        Shell, SkillsCommand, command, completions, help, parse,
-        parse_server_address, version,
+        Cli, Commands, Invocation, MessageCommand, ParseError, Pick,
+        PrivilegesCommand, RoomCommand, SearchesCommand, Shell, SkillsCommand,
+        TransferCommand, TransferKind, WishCommand, command, completions, help,
+        parse, parse_server_address, version,
     };
     use crate::cli::command::CommandSpec;
     use std::collections::BTreeSet;
@@ -435,6 +461,77 @@ mod tests {
         assert_eq!(args.pick, Pick::Best);
         assert_eq!(args.limit, 0);
         assert_eq!(args.timeout, 300);
+    }
+
+    #[test]
+    fn the_full_agent_surface_parses() {
+        let upload = parsed(&[
+            "soulseek-rs",
+            "transfer",
+            "list",
+            "--kind",
+            "upload",
+        ]);
+        assert!(matches!(
+            upload.command,
+            Some(Commands::Transfer(TransferCommand::List {
+                kind: TransferKind::Upload
+            }))
+        ));
+
+        let removed = parsed(&[
+            "soulseek-rs",
+            "transfer",
+            "remove",
+            "bob",
+            "a.flac",
+            "--queued",
+        ]);
+        assert!(matches!(
+            removed.command,
+            Some(Commands::Transfer(TransferCommand::Remove {
+                queued: true,
+                ..
+            }))
+        ));
+
+        assert!(matches!(
+            parsed(&["soulseek-rs", "transfer", "slots", "4"]).command,
+            Some(Commands::Transfer(TransferCommand::Slots { slots: 4 }))
+        ));
+        assert!(matches!(
+            parsed(&["soulseek-rs", "searches", "results", "xtal"]).command,
+            Some(Commands::Searches(SearchesCommand::Results { .. }))
+        ));
+        assert!(matches!(
+            parsed(&["soulseek-rs", "privileges", "own"]).command,
+            Some(Commands::Privileges(PrivilegesCommand::Own))
+        ));
+        assert!(matches!(
+            parsed(&["soulseek-rs", "room", "join", "lobby"]).command,
+            Some(Commands::Room(RoomCommand::Join { .. }))
+        ));
+        assert!(matches!(
+            parsed(&["soulseek-rs", "wish", "interval"]).command,
+            Some(Commands::Wish(WishCommand::Interval))
+        ));
+    }
+
+    #[test]
+    fn quality_search_flags_parse() {
+        let cli = parsed(&[
+            "soulseek-rs",
+            "search",
+            "xtal",
+            "--lossless",
+            "--sort",
+            "quality",
+        ]);
+        let Some(Commands::Search(args)) = cli.command else {
+            panic!("expected search");
+        };
+        assert!(args.filter.lossless);
+        assert_eq!(args.sort, super::SortKey::Best);
     }
 
     #[test]

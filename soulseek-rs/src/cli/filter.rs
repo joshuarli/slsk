@@ -21,6 +21,12 @@ pub const FREE_SLOTS: OptionSpec = flag(
     "Keep only peers advertising a free upload slot",
 );
 
+pub const LOSSLESS: OptionSpec = flag(
+    None,
+    "lossless",
+    "Keep only lossless formats (FLAC, WAV, ALAC, AIFF, APE, DSF, TTA, WV)",
+);
+
 pub const EXCLUDE: OptionSpec = repeatable(value(
     None,
     "exclude",
@@ -53,9 +59,10 @@ pub const MAX_SIZE: OptionSpec = value(
     "Drop results larger than this many bytes",
 );
 
-pub const OPTIONS: [OptionSpec; 6] = [
+pub const OPTIONS: [OptionSpec; 7] = [
     MIN_BITRATE,
     FREE_SLOTS,
+    LOSSLESS,
     EXCLUDE,
     EXTENSION,
     MIN_SIZE,
@@ -66,6 +73,7 @@ pub const OPTIONS: [OptionSpec; 6] = [
 pub struct FilterArgs {
     pub min_bitrate: Option<u32>,
     pub free_slots: bool,
+    pub lossless: bool,
     pub exclude: Vec<String>,
     pub extension: Vec<String>,
     pub min_size: Option<u64>,
@@ -78,6 +86,7 @@ impl FilterArgs {
         Ok(Self {
             min_bitrate,
             free_slots: parsed.flag(&FREE_SLOTS),
+            lossless: parsed.flag(&LOSSLESS),
             exclude: parsed.values(&EXCLUDE)?,
             extension: parsed.values(&EXTENSION)?,
             min_size: parsed.u64(&MIN_SIZE)?,
@@ -97,7 +106,7 @@ pub enum SortKey {
 
 impl SortKey {
     pub const CHOICES: &'static [&'static str] =
-        &["best", "size", "bitrate", "speed"];
+        &["best", "quality", "size", "bitrate", "speed"];
 }
 
 impl FromStr for SortKey {
@@ -105,7 +114,7 @@ impl FromStr for SortKey {
 
     fn from_str(value: &str) -> Result<Self, Self::Err> {
         Ok(match value {
-            "best" => Self::Best,
+            "best" | "quality" => Self::Best,
             "size" => Self::Size,
             "bitrate" => Self::Bitrate,
             "speed" => Self::Speed,

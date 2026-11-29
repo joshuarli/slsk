@@ -8,7 +8,7 @@
 use super::{Ctx, Session, settings::Store, transfer};
 use crate::api::SessionApi;
 use crate::cli::{SortKey, WishRunArgs};
-use crate::output::{CliError, CliResult, Out, WishRecord};
+use crate::output::{CliError, CliResult, IntervalRecord, Out, WishRecord};
 use crate::persist::config::FileConfig;
 use soulseek_rs::Client;
 use std::time::Instant;
@@ -50,6 +50,19 @@ pub fn list(out: &Out, store: &Store) -> CliResult {
     for query in wishes {
         out.emit(&WishRecord { query });
     }
+    Ok(())
+}
+
+pub fn interval(ctx: &Ctx) -> CliResult {
+    let session = Session::open(ctx)?;
+    if let Some(loss) = session.client.session_loss() {
+        return Err(CliError::session_lost(format!(
+            "wishlist interval is unreliable: {loss}"
+        )));
+    }
+    ctx.out.emit(&IntervalRecord {
+        seconds: session.client.wishlist_interval().as_secs(),
+    });
     Ok(())
 }
 

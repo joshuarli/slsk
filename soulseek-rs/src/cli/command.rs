@@ -2,8 +2,9 @@
 //! environment input, and constraint the parser and help renderer share.
 
 use crate::cli::{
-    account, browse, completions, config, daemon, download, get, message, room,
-    search, serve, shares, skills, transfer, user, watch, wish,
+    account, browse, completions, config, daemon, download, get, message,
+    privileges, room, search, searches, serve, shares, skills, transfer, user,
+    watch, wish,
 };
 
 pub const BIN: &str = "soulseek-rs";
@@ -20,6 +21,7 @@ Examples:
   soulseek-rs                                   launch the interactive TUI
   soulseek-rs search 'aphex twin xtal'          print matching files
   soulseek-rs get 'aphex twin xtal'             search, pick the best, download
+  soulseek-rs transfer list --json              see what the session is doing
   soulseek-rs search 'rjd2' --json | jq -c 'select(.bitrate >= 320)' \\
     | soulseek-rs download --stdin              filter, then fetch
   soulseek-rs browse someuser --json            list a peer's shares
@@ -45,7 +47,12 @@ pub enum CommandId {
     Search,
     Download,
     Transfer,
+    TransferList,
+    TransferPause,
+    TransferResume,
+    TransferRemove,
     TransferCancel,
+    TransferSlots,
     Get,
     Browse,
     Wish,
@@ -53,11 +60,21 @@ pub enum CommandId {
     WishRemove,
     WishList,
     WishRun,
+    WishInterval,
+    Privileges,
+    PrivilegesCheck,
+    PrivilegesOwn,
+    Searches,
+    SearchesList,
+    SearchesResults,
+    SearchesForget,
     Room,
     RoomList,
     RoomSay,
     RoomUsers,
     RoomListen,
+    RoomJoin,
+    RoomLeave,
     Message,
     MessageSend,
     MessageRead,
@@ -640,11 +657,13 @@ pub fn root_spec() -> CommandSpec {
              stderr is progress, and the exit code says what happened.",
         )
         .subcommand(search::spec())
+        .subcommand(searches::spec())
         .subcommand(download::spec())
         .subcommand(transfer::spec())
         .subcommand(get::spec())
         .subcommand(browse::spec())
         .subcommand(wish::spec())
+        .subcommand(privileges::spec())
         .subcommand(room::spec())
         .subcommand(message::spec())
         .subcommand(serve::spec())

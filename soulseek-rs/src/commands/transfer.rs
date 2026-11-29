@@ -3,11 +3,13 @@
 use super::{Ctx, Session, social};
 use crate::api::SessionApi;
 use crate::cli::{
-    DownloadArgs, FilterArgs, GetArgs, Pick, SearchArgs, SortKey,
+    DownloadArgs, FilterArgs, GetArgs, Pick, SearchArgs, SortKey, TransferKind,
 };
 use crate::output::{
-    CliError, CliResult, DownloadRecord, Exit, Out, SearchRecord,
+    CliError, CliResult, DownloadRecord, Exit, Out, SearchListRecord,
+    SearchRecord, SlotRecord, TransferRecord,
 };
+use soulseek_rs::types::{Download, UploadInfo, UploadStatus};
 use soulseek_rs::utils::path::expand_tilde;
 use soulseek_rs::{DownloadStatus, SearchResult};
 use std::collections::{HashMap, VecDeque};
@@ -34,6 +36,7 @@ pub const ATTR_BIT_DEPTH: u32 = 5;
 pub struct Filter {
     pub min_bitrate: Option<u32>,
     pub free_slots_only: bool,
+    pub lossless_only: bool,
     /// Terms that must not appear anywhere in the remote path, lowercased.
     pub exclude: Vec<String>,
     /// File extensions to keep, lowercased and dotless.
@@ -45,6 +48,14 @@ pub struct Filter {
 impl Filter {
     fn keeps(&self, candidate: &SearchRecord) -> bool {
         if self.free_slots_only && !candidate.free_slot {
+            return false;
+        }
+        if self.lossless_only
+            && !candidate
+                .format
+                .as_deref()
+                .is_some_and(is_lossless)
+        {
             return false;
         }
         if self.min_size.is_some_and(|min| candidate.size < min) {
@@ -102,6 +113,7 @@ pub fn candidates(
             let candidate = SearchRecord {
                 user: result.username.clone(),
                 path: file.name.clone(),
+                format: file_format(&file.name),
                 size: file.size,
                 bitrate: file.attribs.get(&ATTR_BITRATE).copied(),
                 sample_rate: file.attribs.get(&ATTR_SAMPLE_RATE).copied(),
@@ -126,15 +138,20 @@ const LOSSLESS_EXTENSIONS: &[&str] = &[
     "aif", "aiff", "alac", "ape", "dff", "dsf", "flac", "tta", "wav", "wv",
 ];
 
-fn is_lossless(path: &str) -> bool {
+fn is_lossless(format: &str) -> bool {
+    LOSSLESS_EXTENSIONS
+        .iter()
+        .any(|known| format.eq_ignore_ascii_case(known))
+}
+
+/// The lowercase extension of a remote path, without the dot.
+#[must_use]
+pub fn file_format(path: &str) -> Option<String> {
     path.rsplit(['/', '\\'])
         .next()
         .and_then(|name| name.rsplit_once('.'))
-        .is_some_and(|(_, ext)| {
-            LOSSLESS_EXTENSIONS
-                .iter()
-                .any(|known| ext.eq_ignore_ascii_case(known))
-        })
+        .map(|(_, extension)| extension.to_lowercase())
+        .filter(|extension| !extension.is_empty())
 }
 
 /// Order results. Every mode ends with the same user/path tiebreak so the
@@ -142,8 +159,11 @@ fn is_lossless(path: &str) -> bool {
 pub fn rank(items: &mut [SearchRecord], sort: SortKey) {
     items.sort_by(|a, b| {
         let primary = match sort {
-            SortKey::Best => is_lossless(&b.path)
-                .cmp(&is_lossless(&a.path))
+            SortKey::Best => b
+                .format
+                .as_deref()
+                .is_some_and(is_lossless)
+                .cmp(&a.format.as_deref().is_some_and(is_lossless))
                 .then_with(|| {
                     b.bit_depth
                         .unwrap_or(0)
@@ -196,6 +216,7 @@ impl From<&FilterArgs> for Filter {
         Self {
             min_bitrate: args.min_bitrate,
             free_slots_only: args.free_slots,
+            lossless_only: args.lossless,
             exclude: normalized(&args.exclude),
             extensions: normalized(&args.extension),
             min_size: args.min_size,
@@ -633,6 +654,223 @@ pub fn cancel(ctx: &Ctx, user: &str, path: &str) -> CliResult {
     )))
 }
 
+/// Print the session's transfer queue. An empty queue is an empty result, not
+/// a failure: an agent polling progress needs to tell the two apart.
+pub fn list(ctx: &Ctx, kind: TransferKind) -> CliResult {
+    let session = Session::open(ctx)?;
+    if let Some(loss) = session.client.session_loss() {
+        return Err(CliError::session_lost(format!(
+            "transfer state is unreliable: {loss}"
+        )));
+    }
+    match kind {
+        TransferKind::Download => {
+            for download in session.client.get_all_downloads() {
+                ctx.out.emit(&download_record(download));
+            }
+        }
+        TransferKind::Upload => {
+            for upload in session.client.uploads() {
+                ctx.out.emit(&upload_record(upload));
+            }
+        }
+    }
+    Ok(())
+}
+
+/// Map a download's library status to the stable status an agent branches on.
+fn download_record(download: Download) -> TransferRecord {
+    let (status, bytes, speed, queue_position, reason) = match download.status {
+        DownloadStatus::Queued => {
+            ("queued", Some(0), 0.0, download.queue_position, None)
+        }
+        DownloadStatus::InProgress {
+            bytes_downloaded,
+            speed_bytes_per_sec,
+            ..
+        } => (
+            "in_progress",
+            Some(bytes_downloaded),
+            speed_bytes_per_sec,
+            None,
+            None,
+        ),
+        DownloadStatus::Paused { bytes_downloaded, .. } => {
+            ("paused", Some(bytes_downloaded), 0.0, None, None)
+        }
+        DownloadStatus::Completed => {
+            ("completed", Some(download.size), 0.0, None, None)
+        }
+        DownloadStatus::Cancelled => ("cancelled", None, 0.0, None, None),
+        DownloadStatus::Failed(reason) => ("failed", None, 0.0, None, reason),
+        DownloadStatus::TimedOut => ("timed_out", None, 0.0, None, None),
+    };
+    TransferRecord {
+        user: download.username,
+        path: download.filename,
+        direction: "download",
+        size: download.size,
+        status,
+        bytes,
+        speed,
+        queue_position,
+        reason,
+    }
+}
+
+fn upload_record(upload: UploadInfo) -> TransferRecord {
+    let (status, bytes, speed, queue_position, reason) = match upload.status {
+        UploadStatus::Queued(position) => {
+            ("queued", Some(0), 0.0, Some(position), None)
+        }
+        UploadStatus::InProgress => (
+            "uploading",
+            Some(upload.bytes_sent),
+            upload.speed_bytes_per_sec,
+            None,
+            None,
+        ),
+        UploadStatus::Completed => {
+            ("completed", Some(upload.size), 0.0, None, None)
+        }
+        UploadStatus::Cancelled => {
+            ("cancelled", Some(upload.bytes_sent), 0.0, None, None)
+        }
+        UploadStatus::Failed(reason) => {
+            ("failed", Some(upload.bytes_sent), 0.0, None, Some(reason))
+        }
+    };
+    TransferRecord {
+        user: upload.username,
+        path: upload.filename,
+        direction: "upload",
+        size: upload.size,
+        status,
+        bytes,
+        speed,
+        queue_position,
+        reason,
+    }
+}
+
+/// Change one transfer's state, failing loudly when no such transfer exists.
+fn act(
+    ctx: &Ctx,
+    user: &str,
+    path: &str,
+    action: fn(&dyn SessionApi, &str, &str) -> bool,
+    verb: &str,
+) -> CliResult {
+    let session = Session::open(ctx)?;
+    if action(session.client.as_ref(), user, path) {
+        ctx.out.status(&format!("{verb} {path} ({user})"));
+        return Ok(());
+    }
+    Err(CliError::no_results(format!(
+        "no transfer of {path} with {user} to {verb}"
+    )))
+}
+
+pub fn pause(ctx: &Ctx, user: &str, path: &str) -> CliResult {
+    act(
+        ctx,
+        user,
+        path,
+        |client, user, path| client.pause_download(user, path),
+        "pause",
+    )
+}
+
+pub fn resume(ctx: &Ctx, user: &str, path: &str) -> CliResult {
+    act(
+        ctx,
+        user,
+        path,
+        |client, user, path| client.resume_download(user, path),
+        "resume",
+    )
+}
+
+pub fn remove(ctx: &Ctx, user: &str, path: &str, queued: bool) -> CliResult {
+    act(
+        ctx,
+        user,
+        path,
+        if queued {
+            |client: &dyn SessionApi, user: &str, path: &str| {
+                client.remove_queued_download(user, path)
+            }
+        } else {
+            |client: &dyn SessionApi, user: &str, path: &str| {
+                client.remove_download(user, path)
+            }
+        },
+        "remove",
+    )
+}
+
+pub fn slots(ctx: &Ctx, slots: usize) -> CliResult {
+    let session = Session::open(ctx)?;
+    session.client.set_upload_slots(slots);
+    ctx.out.emit(&SlotRecord { slots });
+    Ok(())
+}
+
+/// List searches the session already knows about, without running one.
+pub fn searches_list(ctx: &Ctx) -> CliResult {
+    let session = Session::open(ctx)?;
+    for search in session.client.all_searches() {
+        ctx.out.emit(&SearchListRecord {
+            query: search.query,
+            files: search.files,
+            started_secs_ago: search.started_secs_ago,
+        });
+    }
+    Ok(())
+}
+
+/// Re-read a search this session already ran, in the same record shape as
+/// `search`, so a late pick can go straight into `download --stdin`.
+pub fn searches_results(ctx: &Ctx, query: &str) -> CliResult {
+    let session = Session::open(ctx)?;
+    if let Some(loss) = session.client.session_loss() {
+        return Err(CliError::session_lost(format!(
+            "search results are unreliable: {loss}"
+        )));
+    }
+    if !session
+        .client
+        .all_searches()
+        .iter()
+        .any(|search| search.query == query)
+    {
+        return Err(CliError::no_results(format!(
+            "no search for '{query}'"
+        )));
+    }
+    let results = session.client.get_search_results(query);
+    let mut found = candidates(&results, &Filter::default());
+    if found.is_empty() {
+        return Err(CliError::no_results(format!(
+            "search '{query}' has no results"
+        )));
+    }
+    rank(&mut found, SortKey::Best);
+    for candidate in found {
+        ctx.out.emit(&candidate);
+    }
+    Ok(())
+}
+
+pub fn searches_forget(ctx: &Ctx, query: &str) -> CliResult {
+    let session = Session::open(ctx)?;
+    if session.client.forget_search(query) {
+        ctx.out.status(&format!("forgot search '{query}'"));
+        return Ok(());
+    }
+    Err(CliError::no_results(format!("no search for '{query}'")))
+}
+
 /// Parse `search`/`browse` output back into download requests.
 ///
 /// Both shapes this program emits are accepted: a JSON object per line, or
@@ -707,6 +945,7 @@ struct JsonRequest {
 mod tests {
     use super::*;
     use soulseek_rs::File;
+    use soulseek_rs::types::DownloadMetadata;
 
     fn file_with(name: &str, size: u64, attribs: &[(u32, u32)]) -> File {
         File {
@@ -743,6 +982,92 @@ mod tests {
 
     fn paths_of(found: &[SearchRecord]) -> Vec<String> {
         found.iter().map(|c| c.path.clone()).collect()
+    }
+
+    fn download(status: DownloadStatus, size: u64) -> Download {
+        let (sender, _) = std::sync::mpsc::channel();
+        Download {
+            username: "bob".into(),
+            filename: "dir\\track.flac".into(),
+            token: 1,
+            size,
+            download_directory: "/music".into(),
+            status,
+            sender,
+            queue_position: Some(2),
+            metadata: DownloadMetadata::default(),
+        }
+    }
+
+    #[test]
+    fn file_format_is_a_lowercase_extension_without_the_dot() {
+        assert_eq!(file_format("dir\\Track.FLAC").as_deref(), Some("flac"));
+        assert_eq!(file_format("track").as_deref(), None);
+        assert_eq!(file_format("dir\\track.").as_deref(), None);
+    }
+
+    #[test]
+    fn lossless_filter_uses_the_format_field() {
+        let results = vec![result(
+            "bob",
+            1,
+            100,
+            vec![file("a\\track.flac", 10, None), file("a\\track.mp3", 9, None)],
+        )];
+        let filter = Filter {
+            lossless_only: true,
+            ..Filter::default()
+        };
+        let found = candidates(&results, &filter);
+        assert_eq!(paths_of(&found), vec!["a\\track.flac"]);
+    }
+
+    #[test]
+    fn quality_sort_prefers_lossless_over_a_higher_bitrate() {
+        let results = vec![result(
+            "bob",
+            1,
+            100,
+            vec![
+                file("a\\320.mp3", 9, Some(320)),
+                file("a\\16bit.flac", 10, Some(256)),
+            ],
+        )];
+        let mut found = candidates(&results, &Filter::default());
+        rank(&mut found, SortKey::Best);
+        assert_eq!(paths_of(&found)[0], "a\\16bit.flac");
+    }
+
+    #[test]
+    fn transfer_records_name_every_terminal_state_an_agent_must_branch_on() {
+        assert_eq!(
+            download_record(download(DownloadStatus::Queued, 10)).status,
+            "queued"
+        );
+        let failed = download_record(download(DownloadStatus::Failed(None), 10));
+        assert_eq!(failed.status, "failed");
+        assert_eq!(failed.bytes, None);
+        assert_eq!(
+            download_record(download(DownloadStatus::TimedOut, 10)).status,
+            "timed_out"
+        );
+        assert_eq!(
+            download_record(download(DownloadStatus::Completed, 10)).bytes,
+            Some(10)
+        );
+
+        let upload = UploadInfo {
+            username: "bob".into(),
+            filename: "dir\\track.flac".into(),
+            size: 10,
+            bytes_sent: 5,
+            status: UploadStatus::Queued(3),
+            speed_bytes_per_sec: 0.0,
+        };
+        let record = upload_record(upload);
+        assert_eq!(record.direction, "upload");
+        assert_eq!(record.status, "queued");
+        assert_eq!(record.queue_position, Some(3));
     }
 
     fn sample() -> Vec<SearchResult> {

@@ -25,14 +25,21 @@ only, stderr carries progress, and the exit code carries the verdict:
 
 ```bash
 soulseek-rs search <QUERY>                # print matching files
+soulseek-rs searches list|results|forget  # reuse a search instead of repeating it
 soulseek-rs get <QUERY>                   # search, pick the best, download
 soulseek-rs download <USER> <PATH>        # fetch one known file
 soulseek-rs download --stdin              # fetch files listed on stdin
+soulseek-rs transfer list [--kind upload] # queue state, progress and verdict
+soulseek-rs transfer pause|resume|remove <USER> <PATH>
+soulseek-rs transfer cancel <USER> <PATH> # stop a download or upload
+soulseek-rs transfer slots <N>            # set the upload slot cap
+soulseek-rs privileges check|own          # refresh or read privileged status
 soulseek-rs browse <USER>                 # list a user's shared files
 soulseek-rs serve [--follow]              # stay online sharing, stream uploads
 soulseek-rs whoami                        # confirm credentials and connection
 soulseek-rs user <NAME>                   # a peer's status and share counts
-soulseek-rs room list|say|users|listen
+soulseek-rs room list|join|leave|say|users|listen
+soulseek-rs wish add|remove|list|run|interval
 soulseek-rs message send|read
 soulseek-rs shares list|add|remove|status|reindex
 soulseek-rs config path|list|get|set
