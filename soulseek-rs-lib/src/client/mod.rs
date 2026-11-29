@@ -503,6 +503,7 @@ pub struct ClientContext {
     pub peer_registry: Option<PeerRegistry>,
     pub downloads: DownloadStore,
     server_sender: Option<Sender<ServerMessage>>,
+    server_actor_handle: Option<ActorHandle<ServerMessage>>,
     /// Where anything outside the operations loop posts operations. Bounded:
     /// a full queue reports the refusal instead of growing without limit.
     operations: Option<BoundedSender<ClientOperation>>,

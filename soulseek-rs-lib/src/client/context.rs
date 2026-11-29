@@ -121,6 +121,7 @@ impl ClientContext {
         Self {
             peer_registry: None,
             server_sender: None,
+            server_actor_handle: None,
             operations: None,
             work: Arc::new(WorkRegistry::new(DEFAULT_WORKER_CAPACITY)),
             leaf: distributed::Leaf::new(""),

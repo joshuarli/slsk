@@ -1,15 +1,6 @@
 Prefix: SOUL
 Next: 27
 
-### SOUL-23 · P2 · Reconnect leaves report_cant_connect sending on a dead dispatcher
-
-- **Area:** Recovery and error propagation
-- **Where:** soulseek-rs-lib/src/client/connection.rs:339-352; soulseek-rs-lib/src/client/operations/mod.rs:253
-- **Problem:** report_cant_connect clones ctx.server_sender, which is set once when a dispatcher starts and is never cleared on disconnect. After a server reconnect the old receiver is gone, send fails, and the error is discarded, so a peer that could not be reached never gets CantConnectToPeer. Proven by source flow; no reconnect reproduction was run.
-- **Recommendation:** Clear and replace server_sender with session state, or route the report through the current server actor handle, and surface send failures instead of discarding them. Add a regression covering disconnect, successful relogin, then a failed peer connection.
-- **Fix with:** lifecycle-concurrency
-- **Effort:** M
-
 ### SOUL-24 · P2 · Peer actor carries stale pending_write bytes across a reconnect
 
 - **Area:** Peer transport lifecycle

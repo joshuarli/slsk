@@ -215,12 +215,14 @@ impl Client {
         server_actor.set_session_watch(self.session.clone());
         server_actor.set_cancel(self.cancel.clone());
 
-        self.server_handle = Some(ctx.actor_system.spawn_with_handle(
+        let server_handle = ctx.actor_system.spawn_with_handle(
             server_actor,
             |actor, handle| {
                 actor.set_self_handle(handle);
             },
-        ));
+        );
+        ctx.server_actor_handle = Some(server_handle.clone());
+        self.server_handle = Some(server_handle);
         // A guard with a destructor lives to the end of its scope, not its
         // last use. Release it before starting threads that read the context.
         drop(ctx);
@@ -302,6 +304,8 @@ impl Client {
                 // Dropping our end of the operations channel is what lets its
                 // thread finish once the peers and the listener have gone.
                 ctx.operations = None;
+                ctx.server_actor_handle = None;
+                ctx.server_sender = None;
                 (
                     ctx.peer_registry.clone(),
                     Some(Arc::clone(&ctx.actor_system)),
@@ -466,16 +470,21 @@ impl Client {
         token: u32,
         username: &str,
     ) {
-        let sender = match client_context.read_safe() {
-            Ok(ctx) => ctx.server_sender.clone(),
-            Err(_) => return,
+        let handle = match client_context.read_safe() {
+            Ok(ctx) => ctx.server_actor_handle.clone(),
+            Err(e) => {
+                error!("[client] CantConnectToPeer context read: {}", e);
+                return;
+            }
         };
-        let Some(sender) = sender else { return };
+        let Some(handle) = handle else { return };
         let message =
             crate::message::server::MessageFactory::build_cant_connect_to_peer(
                 token, username,
             );
-        let _ = sender.send(ServerMessage::SendMessage(message));
+        if let Err(e) = handle.send(ServerMessage::SendMessage(message)) {
+            error!("[client] CantConnectToPeer not delivered: {}", e);
+        }
     }
 
     pub(crate) fn connect_to_peer(
@@ -569,6 +578,7 @@ impl Client {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::actor::ActorHandle;
 
     #[test]
     fn the_operation_channel_reports_a_full_queue() {
@@ -584,6 +594,44 @@ mod tests {
         assert!(
             sender.send(ClientOperation::OwnPrivileges(u32::MAX)).is_err(),
             "one operation past the bound must be refused, not buffered"
+        );
+    }
+
+    #[test]
+    fn cant_connect_reaches_the_actor_when_the_session_sender_is_stale() {
+        let (handle_sender, handle_receiver) = bounded_channel::<
+            crate::actor::ActorMessage<ServerMessage>,
+        >(4, "test server actor");
+        let actor_handle = ActorHandle::from_bounded(handle_sender);
+        let (stale_sender, stale_receiver) = std::sync::mpsc::channel();
+        let context = Arc::new(RwLock::new(ClientContext {
+            server_sender: Some(stale_sender),
+            server_actor_handle: Some(actor_handle),
+            ..ClientContext::new()
+        }));
+
+        Client::report_cant_connect(&context, 4242, "amy");
+
+        match handle_receiver
+            .recv_timeout(Duration::from_secs(1))
+            .expect("the stable actor handle receives the report")
+        {
+            crate::actor::ActorMessage::UserMessage(
+                ServerMessage::SendMessage(message),
+            ) => {
+                let mut decoded = crate::message::Message::new_with_data(
+                    message.get_buffer(),
+                );
+                assert_eq!(decoded.get_message_code(), 1001);
+                decoded.set_pointer(8);
+                assert_eq!(decoded.read_int32(), 4242);
+                assert_eq!(decoded.read_string(), "amy");
+            }
+            other => panic!("unexpected actor message: {other:?}"),
+        }
+        assert!(
+            stale_receiver.try_recv().is_err(),
+            "the stale session sender must not carry the report"
         );
     }
 
