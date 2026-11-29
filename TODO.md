@@ -1,14 +1,5 @@
 Prefix: SOUL
-Next: 27
-
-### SOUL-25 · P2 · Locally restored paused downloads cannot be resumed
-
-- **Area:** Durable transfer state
-- **Where:** soulseek-rs/src/ui/main_tui/mod.rs:110-140; soulseek-rs/src/ui/main_tui/downloads.rs:125-140; soulseek-rs/src/api.rs:122
-- **Problem:** A locally owned TUI restores paused rows as display-only entries with a detached sender and no receiver, then calls client.resume_download on a transfer that was never added to the library store. The user's resume action is a silent no-op; daemon-attached resume works through the restored paused hold from SOUL-16. Proven by construction.
-- **Recommendation:** Route local resume through the same held-row start path used by the daemon, or refuse the action with a visible message until that path exists; add a restart/resume regression for local mode.
-- **Fix with:** durable-state
-- **Effort:** M
+Next: 28
 
 ### SOUL-9 · P3 · Verify one controlled session against the public Soulseek network
 
@@ -28,4 +19,13 @@ Next: 27
 - **Fix with:** dead-code-archaeology
 - **Effort:** M
 - **Design:** docs/rfc/SOUL-10-decide-the-supported-distribution-contract.md
+
+### SOUL-27 · P3 · Brokered peer replies still use the stale session sender
+
+- **Area:** Recovery and error propagation
+- **Where:** soulseek-rs-lib/src/client/operations/peers.rs:87-99,131-159
+- **Problem:** SOUL-23 moved report_cant_connect onto the stable server actor handle, but PeerConnectFailed still clones ctx.server_sender and discards send errors. That sender belongs to the dispatcher of the current connection; during the gap between a server disconnect and the next dispatcher, CantConnectToPeer and ConnectToPeer are sent into a receiver nobody reads and silently lost. Other operations-loop callers of ctx.server_sender share the pattern. Proven by source flow against SOUL-23's fix; no reconnect reproduction was run.
+- **Recommendation:** Route these reply sends through the same server_actor_handle installed by SOUL-23 so the actor replays them until a session is live, and surface send failures. Audit the remaining ctx.server_sender clones for the same stale-window loss.
+- **Fix with:** lifecycle-concurrency
+- **Effort:** S
 
