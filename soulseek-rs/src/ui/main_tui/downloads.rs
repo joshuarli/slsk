@@ -115,25 +115,53 @@ impl MainTui {
         self.state.downloads_table_state.select(None);
     }
 
-    pub(super) fn toggle_selected_download_pause(&self) {
+    pub(super) fn toggle_selected_download_pause(&mut self) {
         let Some(index) = self.state.downloads_table_state.selected() else {
             return;
         };
-        let Some(download_entry) = self.state.downloads.get(index) else {
+        let Some((status, username, filename, size, directory, metadata, has_receiver)) =
+            self.state.downloads.get(index).map(|entry| {
+                (
+                    entry.download.status.clone(),
+                    entry.download.username.clone(),
+                    entry.download.filename.clone(),
+                    entry.download.size,
+                    entry.download.download_directory.clone(),
+                    entry.download.metadata.clone(),
+                    entry.receiver.is_some(),
+                )
+            })
+        else {
             return;
         };
 
-        let download = &download_entry.download;
-        match download.status {
+        match status {
             DownloadStatus::InProgress { .. } => {
-                let _ = self
-                    .client
-                    .pause_download(&download.username, &download.filename);
+                let _ = self.client.pause_download(&username, &filename);
             }
             DownloadStatus::Paused { .. } => {
-                let _ = self
-                    .client
-                    .resume_download(&download.username, &download.filename);
+                if self.client.daemon_endpoint().is_none() && !has_receiver {
+                    let sender = self.downloads_sender();
+                    let client = self.client.clone();
+                    thread::spawn(move || {
+                        match client.download_with_metadata(
+                            filename.clone(),
+                            username,
+                            size,
+                            directory,
+                            metadata,
+                        ) {
+                            Ok((download, rx)) => {
+                                let _ = sender.send((download, rx));
+                            }
+                            Err(e) => soulseek_rs::warn!(
+                                "Could not resume {filename}: {e}"
+                            ),
+                        }
+                    });
+                } else {
+                    let _ = self.client.resume_download(&username, &filename);
+                }
             }
             _ => {}
         }

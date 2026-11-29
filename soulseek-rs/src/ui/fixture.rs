@@ -16,7 +16,7 @@ use soulseek_rs::{
     SharedFileEntry, UserInfo, types::File,
 };
 use std::collections::HashMap;
-use std::sync::Mutex;
+use std::sync::{Condvar, Mutex};
 use std::time::Duration;
 
 #[derive(Default)]
@@ -36,6 +36,8 @@ pub struct FixtureSession {    pub history: Vec<ChatMessageDto>,
     pub download_cancelled: Mutex<Vec<(String, String)>>,
     pub upload_cancelled: Mutex<Vec<(String, String)>>,
     pub download_removed: Mutex<Vec<(String, String)>>,
+    pub download_starts: Mutex<Vec<(String, String)>>,
+    pub download_start_wake: Condvar,
     pub room_events: Mutex<Vec<RoomEvent>>,
     pub browsed: Mutex<HashMap<String, Vec<SharedDirectory>>>,
     pub shared_dirs: Vec<String>,
@@ -424,13 +426,17 @@ impl SessionApi for FixtureSession {
     }
     fn download_with_metadata(
         &self,
-        _filename: String,
-        _username: String,
+        filename: String,
+        username: String,
         _size: u64,
         _directory: String,
         _metadata: DownloadMetadata,
     ) -> soulseek_rs::Result<(Download, std::sync::mpsc::Receiver<DownloadStatus>)>
     {
+        if let Ok(mut starts) = self.download_starts.lock() {
+            starts.push((username, filename));
+            self.download_start_wake.notify_all();
+        }
         Err(soulseek_rs::SoulseekRs::NotConnected)
     }
     fn get_all_downloads(&self) -> Vec<Download> {

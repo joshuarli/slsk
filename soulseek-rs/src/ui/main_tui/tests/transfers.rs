@@ -38,6 +38,40 @@ fn x_cancels_the_highlighted_download() {
 }
 
 #[test]
+fn p_restarts_a_restored_paused_download_in_local_mode() {
+    let session = Arc::new(TalkativeSession::default());
+    let mut tui = attach(session.clone());
+    tui.state.downloads.push(crate::models::DownloadEntry {
+        download: at_status(
+            "bob",
+            "paused.mp3",
+            soulseek_rs::DownloadStatus::Paused {
+                bytes_downloaded: 0,
+                total_bytes: 4096,
+            },
+        ),
+        receiver: None,
+    });
+    tui.state.downloads_table_state.select(Some(0));
+    tui.state.focused_pane = FocusedPane::Downloads;
+
+    tui.handle_key_event(key('p'));
+
+    let starts = session.download_starts.lock().expect("not poisoned");
+    let (starts, timeout) = session
+        .download_start_wake
+        .wait_timeout_while(starts, Duration::from_secs(2), |starts| {
+            starts.is_empty()
+        })
+        .expect("not poisoned");
+    assert!(!timeout.timed_out(), "resume must start a fresh download");
+    assert_eq!(
+        *starts,
+        vec![("bob".to_string(), "paused.mp3".to_string())]
+    );
+}
+
+#[test]
 fn shift_c_clears_the_whole_transfer_list() {
     let session = Arc::new(TalkativeSession::default());
     let mut tui = attach(session.clone());
