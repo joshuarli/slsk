@@ -129,6 +129,11 @@ uv run --project "$MUSIC_DIR" music art --embed FILE  # front cover for the stor
 uv run --project "$MUSIC_DIR" music audit FILE --json # expect "complete"
 ```
 
+Tag the ALAC masters in `$MASTER_DIR`, not the raw downloads: ffmpeg does not
+carry MusicBrainz freeform tags from FLAC into ALAC. After tagging, copy the
+masters back to `$IN_DIR` and re-run section 8 with `--overwrite` so the AAC
+files inherit those tags.
+
 `tag` lists every release candidate when the fingerprint matches several, so
 in non-interactive runs pipe in the selection that matches the source edition
 (date, country, catalog number or `[CD-FLAC]` path), rather than taking the
@@ -166,7 +171,9 @@ For each download:
    kHz CD rips. Above 48 kHz is downsampled to 48 kHz; 44.1 kHz is left alone.
 
 Metadata and embedded cover art are copied from the download through both
-stages, and each output is verified before it is published. This needs a full
+stages, and each output is verified before it is published. MusicBrainz and
+AcoustID freeform tags are copied from the master to the AAC with the bundled
+mutagen tool, since ffmpeg drops them. This needs a full
 ffmpeg with the native `alac` encoder; the minimal ffmpeg on `PATH` does not
 have one, so set `FFMPEG` to a capable binary when running the helper. The AAC
 encoder is capability-checked: Apple's `aac_at` is used when present, with a

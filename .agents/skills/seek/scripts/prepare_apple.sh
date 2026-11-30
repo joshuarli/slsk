@@ -20,6 +20,16 @@ IN_DIR="${1:-$HOME/Sync/M/Soulseek/Incoming}"
 MASTER_DIR="${2:-$HOME/Sync/M/Soulseek/Source}"
 AAC_DIR="${3:-$HOME/Sync/M/Soulseek/Encodes}"
 
+staged_master=""
+staged_aac=""
+cleanup() {
+  [ -z "$staged_master" ] || rm -f "$staged_master"
+  [ -z "$staged_aac" ] || rm -f "$staged_aac"
+}
+trap cleanup 0
+trap 'exit 130' INT
+trap 'exit 143' TERM
+
 mkdir -p "$IN_DIR" "$MASTER_DIR" "$AAC_DIR"
 
 encoders() {
@@ -156,11 +166,13 @@ for src in "$IN_DIR"/*; do
         -disposition:v:0 attached_pic -map_metadata 0 -movflags +faststart \
         "$staged_master" && verify_lossless "$src" "$staged_master"; then
       mv -f "$staged_master" "$master"
+      staged_master=""
       chmod 644 "$master"
       master_format=ALAC
       rm -f "$src"
     else
       rm -f "$staged_master"
+      staged_master=""
       echo "warning: ALAC master rejected, keeping original: $src" >&2
       master="$MASTER_DIR/$stem.${src##*.}"
       master_format=${src##*.}
@@ -223,7 +235,19 @@ for src in "$IN_DIR"/*; do
     continue
   fi
 
+  MUSIC_DIR="${MUSIC_DIR:-$HOME/repos/slsk/tools/music}"
+  TAG_COPY="$HOME/repos/slsk/.agents/skills/seek/scripts/copy_mp4_tags.py"
+  if [ "${master##*.}" = m4a ] && [ -d "$MUSIC_DIR" ] && [ -f "$TAG_COPY" ]; then
+    if ! uv run --project "$MUSIC_DIR" python "$TAG_COPY" "$master" "$staged_aac"; then
+      echo "error: could not copy master tags to AAC: $stem" >&2
+      rm -f "$staged_aac"
+      failed=$((failed + 1))
+      continue
+    fi
+  fi
+
   mv -f "$staged_aac" "$aac"
+  staged_aac=""
   chmod 644 "$aac"
   echo "ok: $stem [$master_format master, AAC $bitrate $rate_mode @ $out_rate Hz]"
   encodes=$((encodes + 1))
