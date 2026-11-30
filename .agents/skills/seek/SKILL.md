@@ -1,11 +1,12 @@
 ---
 name: seek
 description: >-
-  Find the best-quality available copy of a track on Soulseek, download it, and
-  finish its metadata and artwork with toolbox when available. Weigh genuine
-  quality above availability. Use when the user asks to find, search for, tag,
-  or download music with slsk, especially when quality matters (lossless, CD
-  rip, hi-res) or a first result looks too low quality.
+  Find the best-quality available copy of a track on Soulseek, download it,
+  finish its metadata and artwork with toolbox when available, keep an ALAC
+  master, and encode tiered AAC for Apple Music on iOS. Weigh genuine quality
+  above availability. Use when the user asks to find, search for, tag,
+  download, or encode music with slsk, especially when quality matters
+  (lossless, CD rip, hi-res) or a first result looks too low quality.
 ---
 
 # seek
@@ -31,7 +32,24 @@ Never start a second login to work around a busy account; a daemon keeps one
 session for every command and lets downloads outlive the command that queued
 them.
 
-## 2. Search several queries, not just the exact phrase
+## 2. Keep masters and encodes separate
+
+`slsk download` writes to the configured download directory. Move finished
+downloads into `~/Sync/M/Soulseek/Incoming`, then run the pipeline in section 8:
+
+```sh
+IN_DIR="$HOME/Sync/M/Soulseek/Incoming"
+MASTER_DIR="$HOME/Sync/M/Soulseek/Source"
+AAC_DIR="$HOME/Sync/M/Soulseek/Encodes"
+mkdir -p "$IN_DIR" "$MASTER_DIR" "$AAC_DIR"
+```
+
+`$MASTER_DIR` holds one master per track: ALAC when the lossless round-trip
+verifies, otherwise the original lossless file; lossy-only downloads stay in
+their original format. `$AAC_DIR` holds the Apple-ready AAC encodes. Original
+FLACs are not kept once ALAC verifies, so there is one source of truth.
+
+## 3. Search several queries, not just the exact phrase
 
 A long exact phrase often returns only lossy transcodes. Run the exact phrase
 first, then shorter distinctive title and artist/album forms. Require lossless
@@ -47,7 +65,7 @@ Exit 4 means that query found nothing, not that the track is unavailable.
 If every lossless query is empty, drop `--lossless` and compare the best lossy
 copies; say plainly that no lossless copy was found.
 
-## 3. Match the requested recording, not just the query
+## 4. Match the requested recording, not just the query
 
 A search returns whole album folders, so filter by the file's path:
 
@@ -58,7 +76,7 @@ A search returns whole album folders, so filter by the file's path:
   bit depth and sample rate are not comparable to the main track.
 - Prefer the intended release/artist when the path names it.
 
-## 4. Rank genuine quality above the metadata numbers
+## 5. Rank genuine quality above the metadata numbers
 
 `sample_rate` and `bit_depth` are hints from the peer's share index, not proof
 of a better master. Apply this order:
@@ -82,7 +100,7 @@ ffprobe -v error -show_entries stream=codec_name,sample_rate,bits_per_raw_sample
 ffprobe -v error -show_entries format_tags -of json FILE
 ```
 
-## 5. Availability breaks ties and supplies fallbacks
+## 6. Availability breaks ties and supplies fallbacks
 
 Group peers by the same `(format, sample_rate, bit_depth, size)` and prefer a
 group shared by several peers: identical sizes across peers indicate the same
@@ -97,7 +115,7 @@ jaq -c 'select(.user == "CHOSEN_PEER")' results.ndjson | slsk download --stdin -
 Exit 6 (transfer started but did not finish) often means that peer went
 offline. Retry the next peer in the same group before reconsidering quality.
 
-## 6. Finish metadata and artwork with toolbox, if present
+## 7. Finish metadata and artwork with toolbox, if present
 
 If `~/repos/toolbox` exists, run its music commands from that directory with
 `uv run tool music`. They need `fpcalc`, `ACOUSTID_API_KEY` (read from `vault`
@@ -121,10 +139,46 @@ enough identity for `art` to work; a genuine identity failure is reported.
 verdict; an `Error` verdict there can mean the local ffmpeg shim failed, not
 that the file is bad. Its codec, tag and cover readings remain reliable.
 
-## 7. Verify and report
+## 8. Master to ALAC, then encode AAC
 
-Check the file's byte count against the result's `size`, then confirm
-`slsk transfer list --json` reports `completed`. Remove lower-quality copies
-downloaded during comparison so the download directory holds one answer.
-Report the artist, track, release, format, sample rate, bit depth, source peer,
-and the reason this copy beat the alternatives.
+Toolbox does not do this step: `tool music transcode` leaves FLAC alone and
+only encodes AAC with `--encode`. Use the helper shipped with this skill after
+tagging and artwork (section 7) are done in `$IN_DIR`:
+
+```sh
+PIPELINE="$HOME/repos/slsk/.agents/skills/seek/scripts/prepare_apple.sh"
+sh "$PIPELINE"                 # Incoming -> Source + Encodes
+sh "$PIPELINE" --overwrite     # re-encode existing outputs
+```
+
+For each download:
+
+1. A lossless FLAC/WAV/AIFF becomes an ALAC master in `$MASTER_DIR` only when
+   the round-trip verifies — same sample rate, bit depth and duration. ALAC is
+   kept because it is lossless and plays natively in Apple Music on iOS; the
+   original FLAC is deleted. If verification fails, the original is kept as
+   the master instead. Sources above 24 bit or in floating point are never
+   silently downconverted.
+2. A lossy download (MP3/Opus) stays in its original format as the master;
+   ALAC would only inflate it. Report that no lossless copy was found.
+3. The master is encoded to AAC in `$AAC_DIR` with Apple's `aac_at` encoder:
+   320 kbps CBR for 24-bit or >=48 kHz masters, 256 kbps ABR for 16-bit/44.1
+   kHz CD rips. Above 48 kHz is downsampled to 48 kHz; 44.1 kHz is left alone.
+
+Metadata and embedded cover art are copied from the download through both
+stages, and each output is verified before it is published. This needs a full
+ffmpeg with the native `alac` encoder; the minimal ffmpeg on `PATH` does not
+have one, so set `FFMPEG` to a capable binary when running the helper. The AAC
+encoder is capability-checked: Apple's `aac_at` is used when present, with a
+native AAC fallback elsewhere. Check final tags with `tool music tag --read`
+or `ffprobe`.
+
+## 9. Verify and report
+
+Check the download's byte count against the result's `size`, then confirm
+`slsk transfer list --json` reports `completed`. Keep one master per track in
+`$MASTER_DIR`; remove lower-quality copies downloaded for comparison. Confirm
+each file in `$AAC_DIR` is `aac` at the tiered bitrate with the expected tags
+and cover art. Report the artist, track, release, source format, sample rate,
+bit depth, source peer, master path, encode path, and the reason this copy beat
+the alternatives — including "no lossless copy found" when true.
