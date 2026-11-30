@@ -1,6 +1,7 @@
 """Name music files from their tags: <artist> - <album> - <track> - <title>."""
 
 import argparse
+import os
 import re
 import sys
 from pathlib import Path
@@ -51,7 +52,7 @@ def main() -> int:
                 if target == path:
                     continue
                 try:
-                    path.hardlink_to(target)
+                    os.link(path, target)
                 except FileExistsError:
                     print(f"error: target exists: {target}", file=sys.stderr)
                     failed += 1
