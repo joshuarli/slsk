@@ -1,12 +1,10 @@
 [package]
 name = "slsk"
 version.workspace = true
-authors.workspace = true
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
-homepage.workspace = true
 description = "Command-line client for Soulseek protocol"
 keywords = ["soulseek", "p2p", "client", "file-sharing"]
 categories = ["command-line-utilities"]

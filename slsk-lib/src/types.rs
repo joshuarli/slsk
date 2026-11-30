@@ -30,7 +30,7 @@ pub struct File {
 ///
 /// Building on this library? Keep [`ClientVersion::MAJOR`] and pick an
 /// unused minor for your client by opening an issue:
-/// <https://github.com/michel/soulseek-rs/issues/12>.
+/// <https://github.com/joshuarli/slsk/issues/12>.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct ClientVersion {
     pub major: u32,

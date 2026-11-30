@@ -12,7 +12,6 @@ description: |
   A TUI, a scriptable command line and a daemon for the Soulseek
   peer-to-peer network.
 vendor: Michel de Graaf
-homepage: https://re-invention.nl/soulseek-rs/
 license: MIT
 contents:
   - src: target/nfpm/slsk

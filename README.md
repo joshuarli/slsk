@@ -10,7 +10,7 @@ It runs over ssh on the machine where your music already lives.
 
 Soulseek is a closed-source P2P network from the 2000s, still used by music
 enthusiasts to share niche music. This repository is that client plus
-[`slsk-lib`](./slsk-lib), the protocol library under it. Check the website: **[re-invention.nl/soulseek-rs](https://re-invention.nl/soulseek-rs/)** for more information/documentation.
+[`slsk-lib`](./slsk-lib), the protocol library under it.
 
 
 ***Quick install:*** download and verify a release archive as described in
@@ -20,7 +20,7 @@ enthusiasts to share niche music. This repository is that client plus
 
 ## Demo
 
-[![slsk TUI demo](fixtures/demo.svg)](https://re-invention.nl/soulseek-rs/)
+![slsk TUI demo](fixtures/demo.svg)
 
 ## Features
 
@@ -77,7 +77,7 @@ table and the handful of payload-level extras still open.
   downloader with library quality upgrading.
 
 Built something on the library? Open a PR to add it here, and reserve a client
-minor version in [#12](https://github.com/michel/soulseek-rs/issues/12) so your
+minor version in [#12](https://github.com/joshuarli/slsk/issues/12) so your
 project is identifiable on the network.
 
 ## Installation

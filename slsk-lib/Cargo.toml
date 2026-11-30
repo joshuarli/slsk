@@ -1,12 +1,10 @@
 [package]
 name = "slsk-lib"
 version.workspace = true
-authors.workspace = true
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
-homepage.workspace = true
 description = "Library for Soulseek protocol implementation in Rust"
 keywords = ["soulseek", "p2p", "protocol", "file-sharing"]
 categories = ["network-programming"]

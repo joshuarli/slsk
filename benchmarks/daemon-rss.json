@@ -1,9 +1,9 @@
 {
   "revision": "043fc0efe193d83deb73c33b6e472b096b498501",
   "executed": {
-    "binary": "/Users/josh/repos/soulseek-rs/target/debug/soulseek-rs",
+    "binary": "/Users/josh/repos/slsk/target/debug/slsk",
     "sha256": "c689d0bbd7bccdabe048bf4ec1e39cc7da3dd40a80b6f988ed9047936301a0f3",
-    "version": "soulseek-rs 19.1.0 (git 34517ed13075)",
+    "version": "slsk 19.1.0 (git 34517ed13075)",
     "build_profile": "debug",
     "environment": {
       "system": "Darwin",
