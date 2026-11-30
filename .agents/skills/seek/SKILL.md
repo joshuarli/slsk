@@ -189,3 +189,18 @@ each file in `$AAC_DIR` is `aac` at the tiered bitrate with the expected tags
 and cover art. Report the artist, track, release, source format, sample rate,
 bit depth, source peer, master path, encode path, and the reason this copy beat
 the alternatives — including "no lossless copy found" when true.
+
+## 10. Name files from metadata
+
+Finish with the bundled naming script, which applies
+`<artist> - <album> - <track> - <title>.<ext>` in both directories:
+
+```sh
+uv run --project "$MUSIC_DIR" python \
+  "$HOME/repos/slsk/.agents/skills/seek/scripts/name_from_metadata.py"
+```
+
+Track numbers are zero-padded and multi-disc releases use `disc-track`. The
+album tag carries the LP/EP/single/compilation identity, so no synthetic
+release-type token is added. Run this after the last pipeline pass: a later
+pass would write title-named files again.
