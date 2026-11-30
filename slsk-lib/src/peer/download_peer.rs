@@ -1160,9 +1160,9 @@ mod tests {
         );
         assert_eq!(
             extract_filename_from_path(
-                "@@bhfrv\\Soulseek Downloads\\complete\\Beatport Top Deep House (2021)\\michel test file.mp3"
+                "@@bhfrv\\Soulseek Downloads\\complete\\Beatport Top Deep House (2021)\\test file.mp3"
             ),
-            "michel test file.mp3"
+            "test file.mp3"
         );
         assert_eq!(extract_filename_from_path("file.mp3"), "file.mp3");
     }

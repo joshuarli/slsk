@@ -6,7 +6,6 @@ surface built for scripts and agents.
 ## Installation
 
 ```bash
-brew install michel/tap/slsk   # macOS and Linux, prebuilt
 cargo install slsk             # anywhere with a Rust toolchain
 ```
 

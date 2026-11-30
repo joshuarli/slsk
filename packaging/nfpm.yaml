@@ -6,12 +6,12 @@ version_schema: none
 release: "1"
 section: net
 priority: optional
-maintainer: Michel de Graaf <michel@re-invention.nl>
+maintainer: Joshua Li <joshuarli98@gmail.com>
 description: |
   Soulseek client for the terminal
   A TUI, a scriptable command line and a daemon for the Soulseek
   peer-to-peer network.
-vendor: Michel de Graaf
+vendor: Joshua Li
 license: MIT
 contents:
   - src: target/nfpm/slsk
