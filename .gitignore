@@ -5,3 +5,9 @@
 
 # PTY failure bundles written beside the package manifest
 /slsk/target/
+
+# Local Python environments and caches for the bundled music tool
+/tools/music/.venv/
+__pycache__/
+.pytest_cache/
+.ruff_cache/

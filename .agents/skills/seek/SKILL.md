@@ -2,7 +2,7 @@
 name: seek
 description: >-
   Find the best-quality available copy of a track on Soulseek, download it,
-  finish its metadata and artwork with toolbox when available, keep an ALAC
+  finish its metadata and artwork with the bundled music tool, keep an ALAC
   master, and encode tiered AAC for Apple Music on iOS. Weigh genuine quality
   above availability. Use when the user asks to find, search for, tag,
   download, or encode music with slsk, especially when quality matters
@@ -115,18 +115,18 @@ jaq -c 'select(.user == "CHOSEN_PEER")' results.ndjson | slsk download --stdin -
 Exit 6 (transfer started but did not finish) often means that peer went
 offline. Retry the next peer in the same group before reconsidering quality.
 
-## 7. Finish metadata and artwork with toolbox, if present
+## 7. Finish metadata and artwork
 
-If `~/repos/toolbox` exists, run its music commands from that directory with
-`uv run tool music`. They need `fpcalc`, `ACOUSTID_API_KEY` (read from `vault`
-when unset), and network access to AcoustID/MusicBrainz; cover art comes from
-Cover Art Archive by the release MBID already in the file.
+The music tool is bundled in this repository, so no external checkout is
+needed. It needs `fpcalc`, `ACOUSTID_API_KEY` (read from `vault` when unset),
+and network access to AcoustID/MusicBrainz; cover art comes from Cover Art
+Archive by the release MBID already in the file.
 
 ```sh
-cd ~/repos/toolbox
-uv run tool music tag -y FILE       # fingerprint, enrich, and write MBIDs
-uv run tool music art --embed FILE  # front cover for the stored release
-uv run tool music audit FILE --json # expect "complete"
+MUSIC_DIR="$HOME/repos/slsk/tools/music"
+uv run --project "$MUSIC_DIR" music tag -y FILE       # fingerprint and write MBIDs
+uv run --project "$MUSIC_DIR" music art --embed FILE  # front cover for the stored release
+uv run --project "$MUSIC_DIR" music audit FILE --json # expect "complete"
 ```
 
 `tag` lists every release candidate when the fingerprint matches several, so
@@ -141,8 +141,8 @@ that the file is bad. Its codec, tag and cover readings remain reliable.
 
 ## 8. Master to ALAC, then encode AAC
 
-Toolbox does not do this step: `tool music transcode` leaves FLAC alone and
-only encodes AAC with `--encode`. Use the helper shipped with this skill after
+The bundled `music transcode` only remuxes or encodes AAC — it does not make
+ALAC masters or tiered AAC. Use the helper shipped with this skill after
 tagging and artwork (section 7) are done in `$IN_DIR`:
 
 ```sh
@@ -170,8 +170,8 @@ stages, and each output is verified before it is published. This needs a full
 ffmpeg with the native `alac` encoder; the minimal ffmpeg on `PATH` does not
 have one, so set `FFMPEG` to a capable binary when running the helper. The AAC
 encoder is capability-checked: Apple's `aac_at` is used when present, with a
-native AAC fallback elsewhere. Check final tags with `tool music tag --read`
-or `ffprobe`.
+native AAC fallback elsewhere. Check final tags with
+`uv run --project "$MUSIC_DIR" music tag --read` or `ffprobe`.
 
 ## 9. Verify and report
 
