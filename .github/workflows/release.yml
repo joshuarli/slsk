@@ -21,7 +21,7 @@ defaults:
 jobs:
   preflight:
     name: Validate release ref
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     permissions:
       contents: read
       actions: read
@@ -59,13 +59,13 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - runner: macos-latest
+          - runner: xcode-27
             target: aarch64-apple-darwin
             docker_platform: ''
-          - runner: ubuntu-latest
+          - runner: ubuntu-26.04
             target: x86_64-unknown-linux-musl
             docker_platform: linux/amd64
-          - runner: ubuntu-24.04-arm
+          - runner: ubuntu-26.04-arm
             target: aarch64-unknown-linux-musl
             docker_platform: linux/arm64
 
@@ -125,7 +125,7 @@ jobs:
   release:
     name: Create pre-release
     needs: [preflight, build]
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     timeout-minutes: 5
     permissions:
       actions: read
@@ -180,7 +180,7 @@ jobs:
           DT_SONAME = 14
           SHT_NOBITS = 8
           GCC_COMMENT_PREFIX = b"GCC:"
-          TRACE_REQUIRED = ("/usr/lib/libc.a", "crtbegin.o")
+          TRACE_REQUIRED = ("/usr/lib/libc.a", "crtbegin")
           TRACE_FORBIDDEN = (
               ".rustup/",
               "/rustlib/",

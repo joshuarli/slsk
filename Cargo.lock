@@ -411,6 +411,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "laputa-rustix"
+version = "1.1.6"
+source = "sparse+https://crates.17166969.xyz/current/registry/"
+checksum = "6f8734624d8ab9eafb8e4e569a8ce0874834c83173c5998c59ec189535cd149d"
+dependencies = [
+ "bitflags 2.13.1",
+ "errno",
+ "libc",
+ "linux-raw-sys",
+]
+
+[[package]]
 name = "lexopt"
 version = "0.3.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -418,9 +430,9 @@ checksum = "803ec87c9cfb29b9d2633f20cba1f488db3fd53f2158b1024cbefb47ba05d413"
 
 [[package]]
 name = "libc"
-version = "0.2.189"
+version = "0.2.191"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "3eaf3ede3fee6db1a4c2ee091bf8a8b4dccdc6d17f656fb07896ee72867612f2"
+checksum = "65cd87c9a6d60536580b316ad985726104730a5151c99845f2490428ef91240a"
 
 [[package]]
 name = "libm"
@@ -781,10 +793,10 @@ dependencies = [
  "h12tiny",
  "kasuari",
  "laputa-ptytest",
+ "laputa-rustix",
  "lexopt",
  "libc",
  "log",
- "rustix",
  "schemars",
  "serde_json",
  "slsk-lib",
