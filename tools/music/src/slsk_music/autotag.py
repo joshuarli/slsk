@@ -10,6 +10,7 @@ import os
 import shutil
 import subprocess
 import sys
+import time
 from collections import Counter
 from dataclasses import dataclass
 from pathlib import Path
@@ -22,7 +23,7 @@ from slsk_music.api.acoustid import (
 from slsk_music.api.musicbrainz import MusicBrainzRequestError
 from slsk_music.constants import GOLD, GREEN, GREY, RED
 from slsk_music.scan import collect_files
-from slsk_music.tag import autotag_match
+from slsk_music.tag import AutotagMatch, autotag_match
 from slsk_music.tags import TagWriteError, is_writable, read_tags
 from slsk_music.transcode import (
     probe_codec,
@@ -67,6 +68,22 @@ STATUS_TEXT = {
 # remux byte-identically; Opus differs by at most 64 frames, Vorbis by 128, and
 # AAC by 992 (bounded here at one 1024-sample AAC frame).
 _REMUX_PADDING_FRAMES = {"opus": 64, "vorbis": 128, "aac": 1024}
+
+_API_ATTEMPTS = 3
+_API_BACKOFF = 2.0
+_API_ERRORS = (AcoustIDError, MusicBrainzRequestError)
+_RETRY_ERRORS = (MusicBrainzRequestError,)
+
+
+def _autotag_with_retry(path: str) -> AutotagMatch | None:
+    for attempt in range(_API_ATTEMPTS):
+        try:
+            return autotag_match(path)
+        except _RETRY_ERRORS:
+            if attempt == _API_ATTEMPTS - 1:
+                raise
+            time.sleep(_API_BACKOFF * 2**attempt)
+    raise AssertionError("unreachable")
 
 
 @dataclass(frozen=True)
@@ -220,9 +237,11 @@ def process(src: str, *, delete_source: bool) -> Outcome:
         return Outcome("already-complete", src, target=converted_target, remuxed=remuxed)
 
     try:
-        written = autotag_match(target)
+        written = _autotag_with_retry(target)
     except SystemExit:
         return Outcome("failed", src, target=converted_target, remuxed=remuxed)
+    except _API_ERRORS as exc:
+        return Outcome("failed", src, target=converted_target, remuxed=remuxed, reason=str(exc))
 
     if written is None:
         return Outcome("needs-manual", src, target=converted_target, remuxed=remuxed)
@@ -341,19 +360,18 @@ def run(args: argparse.Namespace) -> None:
     counts: Counter[str] = Counter()
     input_paths = {str(fp.resolve()) for fp, _ in files}
     print(bold(f"  Tagging {len(files)} files"))
-    try:
-        for fp, _ in files:
-            if _derived_duplicate(str(fp), input_paths):
-                counts["derived-duplicate"] += 1
-                continue
+    for fp, _ in files:
+        if _derived_duplicate(str(fp), input_paths):
+            counts["derived-duplicate"] += 1
+            continue
+        try:
             outcome = process(str(fp), delete_source=args.delete_source)
-            counts[outcome.status] += 1
-            if outcome.remuxed:
-                counts["remuxed"] += 1
-            _print_outcome(outcome)
-    except (AcoustIDError, MusicBrainzRequestError, TagWriteError) as exc:
-        print(f"\nerror: {exc}", file=sys.stderr)
-        sys.exit(1)
+        except (TagWriteError, *_API_ERRORS) as exc:
+            outcome = Outcome("failed", str(fp), reason=str(exc))
+        counts[outcome.status] += 1
+        if outcome.remuxed:
+            counts["remuxed"] += 1
+        _print_outcome(outcome)
 
     tagged = counts["tagged-release"] + counts["tagged-recording"]
     print()

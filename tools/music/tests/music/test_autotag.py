@@ -6,6 +6,7 @@ import pytest
 
 from slsk_music import autotag as queue
 from slsk_music.api.acoustid import AcoustIDError
+from slsk_music.api.musicbrainz import MusicBrainzRequestError
 from slsk_music.autotag import Outcome, process, run
 from slsk_music.metadata import Metadata
 from slsk_music.tag import AutotagMatch
@@ -158,6 +159,41 @@ class TestProcess:
         monkeypatch.setattr(queue, "autotag_match", fail)
 
         assert process("song.flac", delete_source=False).status == "failed"
+
+    def test_transient_api_error_is_retried(self, monkeypatch):
+        attempts = []
+
+        def flaky(_):
+            attempts.append(1)
+            if len(attempts) < 3:
+                raise MusicBrainzRequestError("MusicBrainz recording search failed")
+            return AutotagMatch(complete_meta(), "fingerprint")
+
+        sleeps = []
+        monkeypatch.setattr(queue, "read_tags", lambda _: Metadata(title="Song", artist="Artist"))
+        monkeypatch.setattr(queue, "is_writable", lambda _: True)
+        monkeypatch.setattr(queue, "autotag_match", flaky)
+        monkeypatch.setattr(queue.time, "sleep", sleeps.append)
+
+        outcome = process("song.flac", delete_source=False)
+
+        assert outcome.status == "tagged-release"
+        assert len(attempts) == 3
+        assert sleeps == [queue._API_BACKOFF, queue._API_BACKOFF * 2]
+
+    def test_persistent_api_error_is_reported_as_failed(self, monkeypatch):
+        def fail(_):
+            raise MusicBrainzRequestError("MusicBrainz recording search failed")
+
+        monkeypatch.setattr(queue, "read_tags", lambda _: Metadata(title="Song", artist="Artist"))
+        monkeypatch.setattr(queue, "is_writable", lambda _: True)
+        monkeypatch.setattr(queue, "autotag_match", fail)
+        monkeypatch.setattr(queue.time, "sleep", lambda _: None)
+
+        outcome = process("song.flac", delete_source=False)
+
+        assert outcome.status == "failed"
+        assert "recording search failed" in outcome.reason
 
     def test_unconvertible_container_needs_conversion(self, monkeypatch):
         monkeypatch.setattr(queue, "read_tags", lambda _: Metadata(title="Song", artist="Artist"))
@@ -421,13 +457,16 @@ class TestRun:
         assert called == [str(dst)]
         assert "1 sources skipped" in capsys.readouterr().out
 
-    def test_service_error_aborts_the_run(self, tmp_path, monkeypatch, capsys):
+    def test_service_error_does_not_abort_the_run(self, tmp_path, monkeypatch, capsys):
         (tmp_path / "a.flac").write_bytes(b"x")
+        (tmp_path / "b.flac").write_bytes(b"x")
         monkeypatch.setattr(queue.shutil, "which", lambda _: "/usr/bin/fpcalc")
         monkeypatch.setattr(queue, "ensure_acoustid_key", lambda: True)
 
         def fail(src, delete_source):
-            raise AcoustIDError("invalid API key")
+            if src.endswith("a.flac"):
+                raise AcoustIDError("invalid API key")
+            return Outcome("tagged-release", src, artist="A", title="T")
 
         monkeypatch.setattr(queue, "process", fail)
 
@@ -435,7 +474,11 @@ class TestRun:
             run(self.args(tmp_path))
 
         assert exc.value.code == 1
-        assert "invalid API key" in capsys.readouterr().err
+        out = capsys.readouterr().out
+        assert "invalid API key" in out
+        assert "1 tagged (1 with release, 0 recording only)" in out
+        assert "1 failed" in out
+        assert "A — T" in out
 
     def test_failures_set_exit_code(self, tmp_path, monkeypatch):
         (tmp_path / "a.flac").write_bytes(b"x")
