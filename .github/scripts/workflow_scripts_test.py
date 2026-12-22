@@ -79,6 +79,12 @@ class CheckNeedsTest(unittest.TestCase):
             ["changes"],
         )
         self.assertEqual(check_needs.failed({"a": {"result": "cancelled"}}), ["a"])
+        # A job abandoned before it ran (runner capacity) must fail the
+        # aggregator, not slip through as neither pass nor fail.
+        self.assertEqual(
+            check_needs.failed({"changes": {"result": "success"}, "macos": {"result": "abandoned"}}),
+            ["macos"],
+        )
 
 
 if __name__ == "__main__":

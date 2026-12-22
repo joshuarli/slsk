@@ -5,10 +5,12 @@ import sys
 
 
 def failed(needs):
+    # Pass only on success or a deliberate filter skip. Anything else
+    # (failure, cancelled, abandoned, unknown) fails the aggregator.
     return sorted(
         name
         for name, value in needs.items()
-        if value.get("result") in ("failure", "cancelled")
+        if value.get("result") not in ("success", "skipped")
     )
 
 
