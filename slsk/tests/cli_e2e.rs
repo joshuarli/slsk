@@ -14,6 +14,7 @@
 
 mod common;
 
+use common::support::ServerPermit;
 use common::{CLI_ENV_VARS, Soulfind, free_port, login, settle, silent_peer};
 use slsk::Client;
 use std::io::Write;
@@ -556,15 +557,6 @@ fn wish_add_without_a_config_file_to_write_to_is_a_usage_error() {
 // Server required (soulfind)
 // ---------------------------------------------------------------------------
 
-/// Only one test at a time may drive a server.
-///
-/// Each of these tests runs a soulfind, one or more real clients, and the
-/// binary itself. Letting the harness start a dozen of those at once starves
-/// the servers, and a login that goes unanswered fails a test for a reason
-/// that has nothing to do with the code under test. Serializing here keeps the
-/// suite deterministic whatever `--test-threads` the runner picks.
-static SERVER_GATE: std::sync::Mutex<()> = std::sync::Mutex::new(());
-
 /// A soulfind we spawned for one test, held for that test's lifetime.
 struct TestServer {
     host: String,
@@ -572,10 +564,10 @@ struct TestServer {
     /// The soulfind spawned for this run; `None` against a server named by
     /// `SLSK_TEST_SERVER`.
     _server: Option<Soulfind>,
-    _gate: std::sync::MutexGuard<'static, ()>,
     /// Daemons started for this server, one per (user, session flags). Dropped
     /// with the server, which kills them.
     daemons: std::sync::Mutex<std::collections::HashMap<String, DaemonFixture>>,
+    _permit: ServerPermit,
 }
 
 /// A `slsk daemon` running against the test server, with a state
@@ -690,11 +682,7 @@ impl Drop for DaemonFixture {
 
 impl TestServer {
     fn resolve() -> Option<Self> {
-        // A test that panicked while holding the gate poisoned it; the lock
-        // guards nothing but scheduling, so take it back and carry on.
-        let gate = SERVER_GATE
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        let permit = ServerPermit::acquire();
 
         if let Ok(addr) = std::env::var("SLSK_TEST_SERVER") {
             let (host, port) = addr.rsplit_once(':')?;
@@ -704,8 +692,8 @@ impl TestServer {
                 host: host.to_string(),
                 port,
                 _server: None,
-                _gate: gate,
                 daemons: std::sync::Mutex::new(std::collections::HashMap::new()),
+                _permit: permit,
             });
         }
 
@@ -714,8 +702,8 @@ impl TestServer {
             host: "127.0.0.1".to_string(),
             port: server.port(),
             _server: Some(server),
-            _gate: gate,
             daemons: std::sync::Mutex::new(std::collections::HashMap::new()),
+            _permit: permit,
         })
     }
 

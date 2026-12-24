@@ -3,6 +3,11 @@
 
 #![allow(dead_code)]
 
+#[path = "../../../slsk-lib/tests/support/mod.rs"]
+pub mod support;
+
+pub use support::free_port;
+
 use slsk::message::server::MessageFactory;
 use slsk::{Client, ClientSettings, PeerAddress};
 use std::io::{Read, Write};
@@ -41,14 +46,6 @@ pub fn soulfind_binary() -> Option<PathBuf> {
         .ancestors()
         .map(|dir| dir.join("soulfind/bin/soulfind"))
         .find(|candidate| candidate.exists())
-}
-
-pub fn free_port() -> Option<u16> {
-    std::net::TcpListener::bind("127.0.0.1:0")
-        .ok()?
-        .local_addr()
-        .ok()
-        .map(|addr| addr.port())
 }
 
 /// A soulfind spawned for one test, on a port nobody else holds, with a
