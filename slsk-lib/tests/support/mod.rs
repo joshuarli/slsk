@@ -3,7 +3,7 @@
 
 use std::net::TcpListener;
 use std::sync::atomic::{AtomicU32, Ordering};
-use std::sync::{Condvar, Mutex, PoisonError};
+use std::sync::{Condvar, Mutex};
 
 /// How many tests may drive a soulfind of their own at the same time.
 ///
@@ -28,10 +28,10 @@ impl ServerPermit {
         } else {
             MAX_SERVER_TESTS
         };
-        let running = RUNNING.lock().unwrap_or_else(PoisonError::into_inner);
+        let running = RUNNING.lock().unwrap();
         let mut running = FINISHED
             .wait_while(running, |running| *running >= limit)
-            .unwrap_or_else(PoisonError::into_inner);
+            .unwrap();
         *running += 1;
         Self(())
     }
@@ -39,25 +39,29 @@ impl ServerPermit {
 
 impl Drop for ServerPermit {
     fn drop(&mut self) {
-        *RUNNING.lock().unwrap_or_else(PoisonError::into_inner) -= 1;
+        *RUNNING.lock().unwrap() -= 1;
         FINISHED.notify_one();
     }
 }
 
 /// A port that is free now and is handed out once per test binary.
 ///
-/// It comes from below the ephemeral ranges of Linux (32768 and up) and macOS
-/// (49152 and up), so no outgoing connection or `:0` bind can take it between
-/// this call and the bind that uses it.
+/// It comes from below the default ephemeral ranges of Linux (32768 and up) and
+/// macOS (49152 and up), so outgoing connections and `:0` binds do not take it
+/// between this call and the bind that uses it.
 pub fn free_port() -> Option<u16> {
     const FIRST: u32 = 12_000;
     const COUNT: u32 = 20_000;
     static NEXT: AtomicU32 = AtomicU32::new(0);
-    let start = std::process::id().wrapping_mul(997);
-    (0..COUNT).find_map(|_| {
-        let step = NEXT.fetch_add(1, Ordering::Relaxed);
-        let port =
-            u16::try_from(FIRST + start.wrapping_add(step) % COUNT).ok()?;
-        TcpListener::bind(("0.0.0.0", port)).ok().map(|_| port)
-    })
+    // Coprime to COUNT and near its golden ratio, so binaries whose process
+    // ids are close start far apart.
+    let start = std::process::id() % COUNT * 12_361;
+    for _ in 0..COUNT {
+        let step = NEXT.fetch_add(1, Ordering::Relaxed) % COUNT;
+        let port = u16::try_from(FIRST + (start + step) % COUNT).ok()?;
+        if TcpListener::bind(("0.0.0.0", port)).is_ok() {
+            return Some(port);
+        }
+    }
+    None
 }

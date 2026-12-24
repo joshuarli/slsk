@@ -3,8 +3,8 @@
 //! These tests are SERVER-OPTIONAL so `cargo test` stays green everywhere:
 //!   * If `SLSK_TEST_SERVER=host:port` is set, they connect to it.
 //!   * Else if a soulfind binary is found (via `SOULFIND_BIN`, or a sibling
-//!     `../soulfind/bin/soulfind` checkout), they spawn it on an ephemeral port
-//!     with a throwaway database.
+//!     `../soulfind/bin/soulfind` checkout), they spawn it on a free port with a
+//!     throwaway database.
 //!   * Else they SKIP with a printed notice (the test still passes).
 //!
 //! To run them against a locally built soulfind:
