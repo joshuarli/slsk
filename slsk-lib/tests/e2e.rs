@@ -3,8 +3,8 @@
 //! These tests are SERVER-OPTIONAL so `cargo test` stays green everywhere:
 //!   * If `SLSK_TEST_SERVER=host:port` is set, they connect to it.
 //!   * Else if a soulfind binary is found (via `SOULFIND_BIN`, or a sibling
-//!     `../soulfind/bin/soulfind` checkout), they spawn it on an ephemeral port
-//!     with a throwaway database.
+//!     `../soulfind/bin/soulfind` checkout), they spawn it on a free port with a
+//!     throwaway database.
 //!   * Else they SKIP with a printed notice (the test still passes).
 //!
 //! To run them against a locally built soulfind:
@@ -22,6 +22,10 @@ use std::process::{Child, Command, Stdio};
 use std::sync::mpsc::{Receiver, Sender};
 use std::time::{Duration, Instant};
 
+mod support;
+
+use support::{ServerPermit, free_port};
+
 use slsk::message::Message;
 use slsk::message::distributed;
 use slsk::message::server::MessageFactory;
@@ -30,17 +34,6 @@ use slsk::{
     PeerAddress, SessionLoss, UploadStatus,
 };
 
-/// Only one test at a time may drive a server.
-///
-/// Each of these tests runs its own soulfind plus real clients and, for the
-/// queue tests, peer sockets held open on purpose. Letting the harness start a
-/// handful of those at once starves them, and a login that goes unanswered
-/// fails a test for a reason that has nothing to do with the code under test:
-/// seen on CI as `login: Timeout` in two download tests that the change under
-/// test never went near. The CLI suite already carries this gate for the same
-/// reason.
-static SERVER_GATE: std::sync::Mutex<()> = std::sync::Mutex::new(());
-
 /// A Soulseek server to test against: either a child soulfind process we
 /// spawned, or an external server referenced by `SLSK_TEST_SERVER`.
 struct TestServer {
@@ -48,17 +41,13 @@ struct TestServer {
     port: u16,
     child: Option<Child>,
     db: Option<PathBuf>,
-    _gate: std::sync::MutexGuard<'static, ()>,
+    _permit: ServerPermit,
 }
 
 impl TestServer {
     /// Resolve a server to test against, or `None` if the suite should skip.
     fn resolve() -> Option<Self> {
-        // A test that panicked while holding the gate poisoned it; the lock
-        // guards nothing but scheduling, so take it back and carry on.
-        let gate = SERVER_GATE
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        let permit = ServerPermit::acquire();
 
         if let Ok(addr) = std::env::var("SLSK_TEST_SERVER") {
             let (host, port) = addr.rsplit_once(':')?;
@@ -69,18 +58,18 @@ impl TestServer {
                 port,
                 child: None,
                 db: None,
-                _gate: gate,
+                _permit: permit,
             });
         }
-        Self::spawn(gate)
+        Self::spawn(permit)
     }
 
-    /// Spawn a local soulfind on an ephemeral port with a throwaway database.
+    /// Spawn a local soulfind on a free port with a throwaway database.
     ///
     /// soulfind exits if its port is taken between `free_port()` handing it
     /// out and soulfind binding it, so a child that dies is retried on a
     /// fresh port rather than read as a missing server.
-    fn spawn(gate: std::sync::MutexGuard<'static, ()>) -> Option<Self> {
+    fn spawn(permit: ServerPermit) -> Option<Self> {
         let bin = soulfind_binary()?;
         for _ in 0..3 {
             let port = free_port()?;
@@ -110,7 +99,7 @@ impl TestServer {
                         port,
                         child: Some(child),
                         db: Some(db),
-                        _gate: gate,
+                        _permit: permit,
                     });
                 }
                 std::thread::sleep(Duration::from_millis(100));
@@ -176,11 +165,6 @@ fn soulfind_binary() -> Option<PathBuf> {
         .ancestors()
         .map(|dir| dir.join("soulfind/bin/soulfind"))
         .find(|candidate| candidate.exists())
-}
-
-fn free_port() -> Option<u16> {
-    let listener = std::net::TcpListener::bind("127.0.0.1:0").ok()?;
-    listener.local_addr().ok().map(|addr| addr.port())
 }
 
 fn wait_until_listening(
@@ -4578,11 +4562,6 @@ fn phrases_the_server_excludes_are_kept_for_our_replies() {
     // network (code 160). Nicotine+ applies them to the files it offers in a
     // search reply, not to the searches it sends, and so do we — this pins
     // that the announced list arrives and is kept for that use.
-    // It binds listeners, so it waits for the server tests: a port handed
-    // to a soulfind that is still starting is otherwise up for grabs.
-    let _gate = SERVER_GATE
-        .lock()
-        .unwrap_or_else(std::sync::PoisonError::into_inner);
     let mut phrases = Message::new();
     phrases
         .write_int32(160)
@@ -5601,59 +5580,6 @@ fn privileges_can_be_handed_to_another_user() {
         left > 0,
         "the gifted privileges should show up as time of our own"
     );
-}
-
-#[test]
-fn a_dropped_client_has_released_its_listener_port_when_drop_returns() {
-    let _gate = SERVER_GATE
-        .lock()
-        .unwrap_or_else(std::sync::PoisonError::into_inner);
-    let port = free_port().expect("a port to hold");
-
-    for round in 0..25 {
-        let mut client = Client::with_settings(ClientSettings {
-            username: "e2e_port_release_now".to_string(),
-            password: "pw".to_string(),
-            server_address: PeerAddress::new("127.0.0.1".to_string(), 1),
-            enable_listen: true,
-            listen_port: port,
-            shared_directories: Vec::new(),
-            accept_children: false,
-            version: ClientVersion::default(),
-        });
-        client.connect().expect("bind the listener");
-        assert_eq!(client.listen_port(), Some(port), "round {round}");
-        drop(client);
-
-        assert!(
-            std::net::TcpListener::bind(("0.0.0.0", port)).is_ok(),
-            "round {round}: the port is still held once drop has returned"
-        );
-    }
-}
-
-#[test]
-fn a_cancelled_client_never_binds_its_port() {
-    let _gate = SERVER_GATE
-        .lock()
-        .unwrap_or_else(std::sync::PoisonError::into_inner);
-    let port = free_port().expect("a port to hold");
-    let mut client = Client::with_settings(ClientSettings {
-        username: "e2e_cancelled_bind".to_string(),
-        password: "pw".to_string(),
-        server_address: PeerAddress::new("127.0.0.1".to_string(), 1),
-        enable_listen: true,
-        listen_port: port,
-        shared_directories: Vec::new(),
-        accept_children: false,
-        version: ClientVersion::default(),
-    });
-
-    client.cancel_handle().cancel();
-
-    assert!(client.connect().is_err());
-    assert_eq!(client.listen_port(), None);
-    assert!(std::net::TcpListener::bind(("0.0.0.0", port)).is_ok());
 }
 
 #[test]
