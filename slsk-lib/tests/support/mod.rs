@@ -1,7 +1,7 @@
 //! What every server-backed test binary shares: ports nobody else is handed,
 //! and a bound on how many tests drive a server at once.
 
-use std::net::TcpListener;
+use std::net::TcpStream;
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{Condvar, Mutex};
 
@@ -59,7 +59,9 @@ pub fn free_port() -> Option<u16> {
     for _ in 0..COUNT {
         let step = NEXT.fetch_add(1, Ordering::Relaxed) % COUNT;
         let port = u16::try_from(FIRST + (start + step) % COUNT).ok()?;
-        if TcpListener::bind(("0.0.0.0", port)).is_ok() {
+        // Probe by connecting: a listener opened here would live on in any
+        // child another test forks at this moment.
+        if TcpStream::connect(("127.0.0.1", port)).is_err() {
             return Some(port);
         }
     }

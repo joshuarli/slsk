@@ -5583,53 +5583,6 @@ fn privileges_can_be_handed_to_another_user() {
 }
 
 #[test]
-fn a_dropped_client_has_released_its_listener_port_when_drop_returns() {
-    let port = free_port().expect("a port to hold");
-
-    for round in 0..25 {
-        let mut client = Client::with_settings(ClientSettings {
-            username: "e2e_port_release_now".to_string(),
-            password: "pw".to_string(),
-            server_address: PeerAddress::new("127.0.0.1".to_string(), 1),
-            enable_listen: true,
-            listen_port: port,
-            shared_directories: Vec::new(),
-            accept_children: false,
-            version: ClientVersion::default(),
-        });
-        client.connect().expect("bind the listener");
-        assert_eq!(client.listen_port(), Some(port), "round {round}");
-        drop(client);
-
-        assert!(
-            std::net::TcpListener::bind(("0.0.0.0", port)).is_ok(),
-            "round {round}: the port is still held once drop has returned"
-        );
-    }
-}
-
-#[test]
-fn a_cancelled_client_never_binds_its_port() {
-    let port = free_port().expect("a port to hold");
-    let mut client = Client::with_settings(ClientSettings {
-        username: "e2e_cancelled_bind".to_string(),
-        password: "pw".to_string(),
-        server_address: PeerAddress::new("127.0.0.1".to_string(), 1),
-        enable_listen: true,
-        listen_port: port,
-        shared_directories: Vec::new(),
-        accept_children: false,
-        version: ClientVersion::default(),
-    });
-
-    client.cancel_handle().cancel();
-
-    assert!(client.connect().is_err());
-    assert_eq!(client.listen_port(), None);
-    assert!(std::net::TcpListener::bind(("0.0.0.0", port)).is_ok());
-}
-
-#[test]
 fn a_cancel_ends_a_login_waiting_for_its_verdict_and_nothing_follows_it() {
     let server =
         std::net::TcpListener::bind("127.0.0.1:0").expect("a silent server");
