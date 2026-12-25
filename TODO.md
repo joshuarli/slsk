@@ -1,5 +1,5 @@
 Prefix: SOUL
-Next: 28
+Next: 29
 
 ### SOUL-9 · P3 · Verify one controlled session against the public Soulseek network
 
@@ -27,5 +27,15 @@ Next: 28
 - **Problem:** SOUL-23 moved report_cant_connect onto the stable server actor handle, but PeerConnectFailed still clones ctx.server_sender and discards send errors. That sender belongs to the dispatcher of the current connection; during the gap between a server disconnect and the next dispatcher, CantConnectToPeer and ConnectToPeer are sent into a receiver nobody reads and silently lost. Other operations-loop callers of ctx.server_sender share the pattern. Proven by source flow against SOUL-23's fix; no reconnect reproduction was run.
 - **Recommendation:** Route these reply sends through the same server_actor_handle installed by SOUL-23 so the actor replays them until a session is live, and surface send failures. Audit the remaining ctx.server_sender clones for the same stale-window loss.
 - **Fix with:** lifecycle-concurrency
+- **Effort:** S
+
+### SOUL-28 · P3 · Released builds report an all-zero revision
+
+- **Area:** Owned-tool CLI
+- **Where:** `slsk/build.rs`; `slsk/src/cli/version.rs`; the release workflow; https://github.com/joshuarli/usr/blob/728d4a2b/dotfiles/base/.agents/standards/design-cli.md#owned-tools
+- **Problem:** `slsk --version` from release `458c1e6b` prints `git 000000000000`. `slsk/build.rs` falls back to zeros when `SLSK_GIT_SHA` is unset and git gives no commit, so a release cannot be traced to its source and nothing fails. The version also omits the maintainer footer on a terminal.
+- **Recommendation:** Set `SLSK_GIT_SHA` in the release build, and make the release smoke test refuse the zero revision. On a terminal, end the version output with the maintainer footer once. Keep the redirected output as it is, because scripts read it. Test both on a PTY and redirected.
+- **Acceptance:** A PTY test and a redirected test cover the version output, and the next release prints it.
+- **Fix with:** none
 - **Effort:** S
 
