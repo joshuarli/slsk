@@ -1,4 +1,3 @@
-#![allow(clippy::all, clippy::pedantic, clippy::nursery)]
 #![deny(missing_docs)]
 
 //! This library allows you to communicate with an IGD enabled device.

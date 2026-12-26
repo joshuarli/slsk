@@ -23,7 +23,6 @@ fn read_recommendations(message: &mut Message) -> Vec<Recommendation> {
         if item.is_empty() {
             break;
         }
-        #[allow(clippy::cast_possible_wrap)]
         let rating = message.read_int32() as i32;
         items.push(Recommendation { item, rating });
     }
@@ -174,7 +173,6 @@ mod tests {
             m.write_int32(3);
             m.write_int32(1);
             m.write_string("polka");
-            #[allow(clippy::cast_sign_loss)]
             m.write_int32(-2i32 as u32);
         });
 

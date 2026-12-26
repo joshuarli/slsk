@@ -192,7 +192,6 @@ fn upload_speed(
 // figures the reply advertises. Kept as arguments rather than a struct
 // because every one of them is read straight from the client context at the
 // call site, and a struct would only move the same list one line up.
-#[allow(clippy::too_many_arguments)]
 fn build_search_response(
     shares: &Shares,
     own_username: &str,

@@ -255,7 +255,6 @@ pub struct ChatMessage {
     pub at: Timestamp,
 }
 
-#[allow(clippy::struct_excessive_bools)]
 pub struct AppState {
     // Searches
     pub searches: Vec<SearchEntry>,

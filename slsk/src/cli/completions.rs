@@ -1,7 +1,5 @@
 //! `completions`: shell completion scripts, generated from the command schema.
 
-#![allow(clippy::format_push_string)]
-
 use crate::cli::command::{
     self, command, repeatable, value, CommandId, CommandSpec, OptionSpec,
     ValueKind, BIN, GLOBAL_OPTIONS,

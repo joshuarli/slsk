@@ -72,7 +72,6 @@ pub enum Invocation {
 /// Every global option, plus the command chosen.
 // A flag is a bool; a command line with several switches is not a struct that
 // wants splitting up.
-#[allow(clippy::struct_excessive_bools)]
 #[derive(Debug, Default)]
 pub struct Cli {
     pub command: Option<Commands>,

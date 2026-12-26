@@ -363,7 +363,6 @@ fn lexopt_error(
     ParseError::new(message).with_usage(command::usage(spec, &state.path))
 }
 
-#[allow(clippy::unnecessary_debug_formatting)]
 fn show(value: &OsStr) -> String {
     value
         .to_str()

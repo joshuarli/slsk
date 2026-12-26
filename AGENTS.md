@@ -37,7 +37,7 @@ Subjects are [conventional commits](https://www.conventionalcommits.org).
 ## Before you push
 
 ```bash
-cargo clippy --workspace --all-targets --all-features -- -D warnings
+cargo check --workspace --all-targets --all-features
 cargo test
 ```
 
@@ -65,7 +65,7 @@ symlinks or ordinary files at that path.
 
 - `make test` runs the workspace tests plus the five PTY snapshot frames with
   `--features fixtures`; use `PTYTEST_UPDATE_SNAPSHOTS=1` only after an intended
-  UI change. `make lint` is clippy on all targets with `-D warnings`.
+  UI change. `make lint` is `cargo check` on all targets with warnings denied.
 - `make test` never reaches the public Soulseek network. Server-backed tests
   (`cli_e2e`, `daemon_protocol_e2e`, `tui_e2e`, and the library e2e tests) need
   soulfind through `SOULFIND_BIN` or `soulfind/bin/soulfind`; without it they

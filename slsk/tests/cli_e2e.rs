@@ -3272,7 +3272,6 @@ fn concurrent_searches_sharing_a_listener_port_all_find_the_file() {
     let port = free_port().expect("shared listener port");
     // Collected on purpose: all three have to be running before any is waited
     // on, which is the whole point of the test.
-    #[allow(clippy::needless_collect)]
     let running: Vec<_> = (0..3)
         .map(|i| {
             spawn_cli(
@@ -3379,7 +3378,6 @@ fn concurrent_downloads_sharing_a_listener_port_all_land() {
         (0..2).map(|i| Scratch::new(&format!("dl{i}"))).collect();
     // Collected on purpose: both have to be running before either is waited
     // on, which is the whole point of the test.
-    #[allow(clippy::needless_collect)]
     let running: Vec<_> = targets
         .iter()
         .enumerate()

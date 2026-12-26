@@ -70,7 +70,6 @@ pub struct Peer {
     pub brokered: bool,
 }
 impl Peer {
-    #[allow(clippy::too_many_arguments)]
     #[must_use]
     pub const fn new(
         username: String,

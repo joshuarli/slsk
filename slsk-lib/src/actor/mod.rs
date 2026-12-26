@@ -77,10 +77,6 @@ impl<M: Send> ActorHandle<M> {
     /// Request actor to stop gracefully. The flag is authoritative: when the
     /// mailbox is full there is no room for the stop message, so the actor
     /// observes the flag on its next loop turn instead of waiting for a slot.
-    #[expect(
-        clippy::unnecessary_wraps,
-        reason = "Result is the published stop API"
-    )]
     pub fn stop(&self) -> Result<(), String> {
         self.stop.store(true, Ordering::Release);
         let _ = self.sender.try_send(ActorMessage::Stop);

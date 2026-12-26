@@ -1,7 +1,5 @@
 //! Help, usage, and the man page, all rendered from [`CommandSpec`].
 
-#![allow(clippy::format_collect, clippy::format_push_string)]
-
 use crate::cli::command::{
     self, CommandId, CommandSpec, OptionSpec, ValueKind, BIN, GLOBAL_OPTIONS,
 };

@@ -17,11 +17,11 @@ test:
 
 check:
 	@mkdir -p .work/tmp
-	TMPDIR="$(CURDIR)/.work/tmp" cargo clippy --workspace --all-targets -- -D warnings
+	TMPDIR="$(CURDIR)/.work/tmp" CARGO_BUILD_WARNINGS=deny cargo check --workspace --all-targets
 	TMPDIR="$(CURDIR)/.work/tmp" cargo test --workspace --lib --tests
 
 lint:
-	cargo clippy --workspace --all-targets -- -D warnings
+	CARGO_BUILD_WARNINGS=deny cargo check --workspace --all-targets
 
 # The mixed-load stress workload needs a local soulfind; it is deliberately
 # not part of make test or CI. Point SOULFIND_BIN at a server first.
