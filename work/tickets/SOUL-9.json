@@ -1,0 +1,18 @@
+{
+  "kind": "ticket",
+  "version": 2,
+  "ref": {
+    "repo": "joshuarli/slsk",
+    "id": "SOUL-9"
+  },
+  "title": "Verify one controlled session against the public Soulseek network",
+  "priority": "P3",
+  "state": "open",
+  "problem": "Local soulfind and Nicotine+ interoperability are verified, but live server behavior, real NAT conditions, and public peer behavior remain outside the checked evidence. Parked pending purpose-provided public-network credentials and the owner's authorization to use the live Soulseek network. Unblock when the owner supplies credentials and authorizes one bounded live verification; keep the local suites green meanwhile.",
+  "recommendation": "When suitable credentials are available, run one bounded manual verification of login, search, browse, download, upload serving, and daemon reconnection against the public network, recording the client revision and any protocol deltas. Do not weaken the local suites to wait for it.",
+  "scope": [
+    "docs/protocol-coverage.md",
+    "scripts/interop_nicotine.py",
+    "docs/roadmap.md"
+  ]
+}
