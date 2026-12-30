@@ -1,0 +1,20 @@
+{
+  "kind": "ticket",
+  "version": 2,
+  "ref": {
+    "repo": "joshuarli/slsk",
+    "id": "SOUL-10"
+  },
+  "title": "Decide the distribution contract the release workflow supports",
+  "priority": "P3",
+  "state": "open",
+  "problem": "The workflow publishes only three tar.xz archives and SHA256SUMS as release-<sha> prereleases, while the tree still carries an uncalled nfpm package path. The README now describes archive-only releases; older distribution channels are no longer documented as supported. The supported installation contract remains an owner decision. Evidence is shown by the workflow, README, RFC, and the absence of a caller for package-linux.sh. Parked: the linked RFC is still a draft and the distribution contract is an owner decision (tarball-only prereleases, first-class distribution packages, or a restored installer/nightly channel). Unblock when the owner accepts one RFC option; then implement that contract and delete the RFC in the ticket's closing commit. Where: .github/workflows/release.yml:428-438,490-494; scripts/package-linux.sh:1-54; packaging/nfpm.yaml; README.md:83-105; docs/rfc/SOUL-10-decide-the-supported-distribution-contract.md.",
+  "recommendation": "Decide among tarball-only prereleases, first-class distribution packages, or a restored installer/nightly channel using the linked RFC; then make the workflow, packaging files, metadata, and user docs implement that one contract. Design: docs/rfc/SOUL-10-decide-the-supported-distribution-contract.md",
+  "scope": [
+    ".github/workflows/release.yml",
+    "scripts/package-linux.sh",
+    "packaging/nfpm.yaml",
+    "README.md",
+    "docs/rfc/SOUL-10-decide-the-supported-distribution-contract.md"
+  ]
+}
