@@ -1,19 +1,16 @@
-NAME       := slsk
-HOST       := $(shell rustc -vV | awk '/^host:/ {print $$2}')
-TARGET     ?= $(subst -unknown-linux-gnu,-unknown-linux-musl,$(HOST))
-TARGET_ENV := $(shell printf '%s' "$(TARGET)" | tr '[:lower:]-' '[:upper:]_')
-CARGO_CMD  := $(if $(findstring -linux-musl,$(TARGET)),$(shell command -v musl-cargo 2>/dev/null || printf cargo),cargo)
-cargo = $(if $(findstring -linux-musl,$(TARGET)),,$(if $(filter release-static,$(1)),RUSTFLAGS="-Cpanic=abort")) MUSL_TARGET="$(TARGET)" MUSL_BUILD_MODE="$(1)" $(CARGO_CMD)
+NAME   := slsk
+HOST   := $(shell rustc -vV | awk '/^host:/ {print $$2}')
+TARGET ?= $(subst -unknown-linux-gnu,-unknown-linux-musl,$(HOST))
 
-.PHONY: build test check lint bench release verify-release
+.PHONY: build test check lint bench release
 
 build:
-	$(call cargo,dev) build
+	cargo build
 
 test:
 	@mkdir -p .work/tmp
-	TMPDIR="$(CURDIR)/.work/tmp" $(call cargo,test) test --quiet
-	TMPDIR="$(CURDIR)/.work/tmp" $(call cargo,test) test -p slsk --features fixtures --test tui_snapshots --quiet
+	TMPDIR="$(CURDIR)/.work/tmp" cargo test --quiet
+	TMPDIR="$(CURDIR)/.work/tmp" cargo test -p slsk --features fixtures --test tui_snapshots --quiet
 
 check:
 	@mkdir -p .work/tmp
@@ -29,24 +26,17 @@ bench:
 	@mkdir -p .work/tmp
 	TMPDIR="$(CURDIR)/.work/tmp" ./scripts/stress.sh
 
+# Linux releases link the pinned Crabc libc, and their tests run against it.
 release:
-	$(call cargo,release-static) clean -p $(NAME) --profile dist --target $(TARGET)
-	$(call cargo,release-static) build --profile dist -p $(NAME) \
+ifneq ($(findstring -linux-musl,$(TARGET)),)
+	bootstrap/buildlib-tasks packaging/linux_release.xsh $(TARGET)
+else
+	cargo clean -p $(NAME) --profile dist --target $(TARGET)
+	RUSTFLAGS="-Cpanic=abort" cargo build --profile dist -p $(NAME) \
 	  -Z build-std=std \
 	  -Z build-std-features= \
 	  --target $(TARGET)
-
-verify-release:
-	@test -f "target/$(TARGET)/dist/$(NAME)"
-	@if echo "$(TARGET)" | grep -q -- '-linux-musl$$'; then \
-		command -v readelf >/dev/null || { echo 'readelf is required for release verification'; exit 1; }; \
-		file "target/$(TARGET)/dist/$(NAME)" | grep -Eq 'static-pie linked|statically linked' || { echo 'release is not statically linked'; exit 1; }; \
-		file "target/$(TARGET)/dist/$(NAME)" | grep -q 'stripped' || { echo 'release is not stripped'; exit 1; }; \
-		! readelf -l "target/$(TARGET)/dist/$(NAME)" | grep -q INTERP || { echo 'release has a dynamic ELF interpreter'; exit 1; }; \
-		! readelf -d "target/$(TARGET)/dist/$(NAME)" | grep -q NEEDED || { echo 'release has dynamic dependencies'; exit 1; }; \
-	else \
-		echo "Skipping ELF checks for $(TARGET)"; \
-	fi
+endif
 
 .PHONY: clean
 clean:
