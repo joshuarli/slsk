@@ -1,4 +1,3 @@
-NAME   := slsk
 HOST   := $(shell rustc -vV | awk '/^host:/ {print $$2}')
 TARGET ?= $(subst -unknown-linux-gnu,-unknown-linux-musl,$(HOST))
 
@@ -8,9 +7,7 @@ build:
 	cargo build
 
 test:
-	@mkdir -p .work/tmp
-	TMPDIR="$(CURDIR)/.work/tmp" cargo test --quiet
-	TMPDIR="$(CURDIR)/.work/tmp" cargo test -p slsk --features fixtures --test tui_snapshots --quiet
+	bootstrap/buildlib-tasks tasks/build.xsh test
 
 check:
 	@mkdir -p .work/tmp
@@ -28,15 +25,7 @@ bench:
 
 # Linux releases link the pinned Crabc libc, and their tests run against it.
 release:
-ifneq ($(findstring -linux-musl,$(TARGET)),)
-	bootstrap/buildlib-tasks packaging/linux_release.xsh $(TARGET)
-else
-	cargo clean -p $(NAME) --profile dist --target $(TARGET)
-	RUSTFLAGS="-Cpanic=abort" cargo build --profile dist -p $(NAME) \
-	  -Z build-std=std \
-	  -Z build-std-features= \
-	  --target $(TARGET)
-endif
+	bootstrap/buildlib-tasks tasks/build.xsh release $(TARGET)
 
 .PHONY: clean
 clean:

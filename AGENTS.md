@@ -67,7 +67,7 @@ symlinks or ordinary files at that path.
   `--features fixtures`; use `PTYTEST_UPDATE_SNAPSHOTS=1` only after an intended
   UI change. `make lint` is `cargo check` on all targets with warnings denied.
 - `make release` on Linux links the Crabc libc pinned in
-  `packaging/crabc.lock.json`, checks what was linked, and runs the tests against
+  `tasks/crabc.lock.json`, checks what was linked, and runs the tests against
   it. It needs `mold` and a host of the target's architecture. To move the pin,
   replace both rows with a newer Crabc release's archives.
 - `make test` never reaches the public Soulseek network. Server-backed tests
