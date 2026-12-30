@@ -57,7 +57,19 @@ jobs:
       - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # v1
         with:
           toolchain: stable
+      - uses: laputa-systems/buildlib/setup@v0.17.0
+        with:
+          tools: kache
+          lock: .github/tools.lock.json
+      - id: repomod-kache
+        uses: laputa-systems/buildlib/kache-restore@v0.17.0
+        with:
+          target: native
       - run: make test
+      - uses: laputa-systems/buildlib/kache-save@v0.17.0
+        with:
+          key: ${{ steps.repomod-kache.outputs.key }}
+          cache-hit: ${{ steps.repomod-kache.outputs.cache-hit }}
 
   integration:
     name: server integration
@@ -76,7 +88,7 @@ jobs:
           toolchain: stable
       - uses: laputa-systems/buildlib/setup@v0.17.0
         with:
-          tools: git
+          tools: git kache
           lock: .github/tools.lock.json
       - name: build soulfind
         run: |
@@ -85,11 +97,48 @@ jobs:
           git clone --depth 1 https://github.com/soulfind-dev/soulfind.git "$RUNNER_TEMP/soulfind"
           cd "$RUNNER_TEMP/soulfind"
           dub build :server
+      - id: repomod-kache
+        uses: laputa-systems/buildlib/kache-restore@v0.17.0
+        with:
+          target: native
       - name: server-backed tests
         env:
           SOULFIND_BIN: ${{ runner.temp }}/soulfind/bin/soulfind
           SLSK_E2E_REQUIRED: "1"
         run: make test
+      - uses: laputa-systems/buildlib/kache-save@v0.17.0
+        with:
+          key: ${{ steps.repomod-kache.outputs.key }}
+          cache-hit: ${{ steps.repomod-kache.outputs.cache-hit }}
+
+  linux-release:
+    name: linux release (${{ matrix.target }})
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-26.04
+            target: x86_64-unknown-linux-musl
+          - runner: ubuntu-26.04-arm
+            target: aarch64-unknown-linux-musl
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: laputa-systems/buildlib/setup@v0.17.0
+        with:
+          tools: mold
+          lock: .github/tools.lock.json
+      - name: Build, check and test the Linux release
+        env:
+          TARGET: ${{ matrix.target }}
+        run: make release TARGET="$TARGET"
 
   all:
     name: all
@@ -98,6 +147,7 @@ jobs:
       - changes
       - test
       - integration
+      - linux-release
     runs-on: ubuntu-26.04-arm
     permissions: {}
     timeout-minutes: 5

@@ -66,6 +66,10 @@ symlinks or ordinary files at that path.
 - `make test` runs the workspace tests plus the five PTY snapshot frames with
   `--features fixtures`; use `PTYTEST_UPDATE_SNAPSHOTS=1` only after an intended
   UI change. `make lint` is `cargo check` on all targets with warnings denied.
+- `make release` on Linux links the Crabc libc pinned in
+  `tasks/crabc.lock.json`, checks what was linked, and runs the tests against
+  it. It needs `mold` and a host of the target's architecture. To move the pin,
+  replace both rows with a newer Crabc release's archives.
 - `make test` never reaches the public Soulseek network. Server-backed tests
   (`cli_e2e`, `daemon_protocol_e2e`, `tui_e2e`, and the library e2e tests) need
   soulfind through `SOULFIND_BIN` or `soulfind/bin/soulfind`; without it they
