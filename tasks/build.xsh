@@ -38,10 +38,11 @@ cli main(task: Str, target: Str = "") {
         cargo(SNAPSHOTS)?
       }
       "release" if target.ends_with("-linux-musl") => linux_release(target)?
-      "release" => {
+      "release" if target == "aarch64-apple-darwin" => {
         cargo(["clean", "-p", "slsk", "--profile", "dist", "--target", target])?
         env ({RUSTFLAGS: "-Cpanic=abort"}) { cargo(RELEASE + ["--target", target])? }
       }
+      "release" => { fail f"unsupported release target: {target}" }
       else => { fail f"unknown task: {task}" }
     }
   }
