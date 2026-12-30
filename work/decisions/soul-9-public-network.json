@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "SOUL-9/public-network",
+  "repo": "joshuarli/slsk",
+  "question": "Supply a Soulseek account made for testing, and permit one short check on the public network.",
+  "kind": "action",
+  "options": [],
+  "reason": "Local servers and clients pass. Real servers, home routers and strangers' clients are untested.",
+  "risk": "The check logs in to a public network, searches, and shares and downloads test files there.",
+  "recommendation": null,
+  "blocked": [
+    {
+      "repo": "joshuarli/slsk",
+      "id": "SOUL-9"
+    }
+  ],
+  "evidence": [
+    {
+      "ref": "work/tickets/SOUL-9.json",
+      "revision": "46852813f4d5837a133603c47bda7821240f3b1d",
+      "status": "ready"
+    }
+  ],
+  "prerequisites": [],
+  "answers": [],
+  "fulfillment": []
+}

@@ -14,5 +14,8 @@
     "docs/protocol-coverage.md",
     "scripts/interop_nicotine.py",
     "docs/roadmap.md"
+  ],
+  "decision_ids": [
+    "SOUL-9/public-network"
   ]
 }

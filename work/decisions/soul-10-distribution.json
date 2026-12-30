@@ -1,0 +1,40 @@
+{
+  "version": 1,
+  "id": "SOUL-10/distribution",
+  "repo": "joshuarli/slsk",
+  "question": "Which ways of installing slsk should this repository support?",
+  "kind": "decision",
+  "options": [
+    {
+      "id": "archives",
+      "label": "Only the release archives that ship today"
+    },
+    {
+      "id": "packages",
+      "label": "Also build and test .deb and .rpm packages"
+    },
+    {
+      "id": "installer",
+      "label": "Restore an installer and a nightly channel"
+    }
+  ],
+  "reason": "The release workflow publishes archives only, but the tree still carries an unused package recipe.",
+  "risk": "Packages and an installer each add something to build, test and keep trustworthy.",
+  "recommendation": "archives",
+  "blocked": [
+    {
+      "repo": "joshuarli/slsk",
+      "id": "SOUL-10"
+    }
+  ],
+  "evidence": [
+    {
+      "ref": "docs/rfc/SOUL-10-decide-the-supported-distribution-contract.md",
+      "revision": "46852813f4d5837a133603c47bda7821240f3b1d",
+      "status": "ready"
+    }
+  ],
+  "prerequisites": [],
+  "answers": [],
+  "fulfillment": []
+}
