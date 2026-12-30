@@ -16,5 +16,8 @@
     "packaging/nfpm.yaml",
     "README.md",
     "docs/rfc/SOUL-10-decide-the-supported-distribution-contract.md"
+  ],
+  "decision_ids": [
+    "SOUL-10/distribution"
   ]
 }
