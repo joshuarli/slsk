@@ -115,7 +115,10 @@ jobs:
         with:
           tools: mold
           lock: .github/tools.lock.json
-      - run: make release TARGET="${{ matrix.target }}"
+      - name: Build, check and test the Linux release
+        env:
+          TARGET: ${{ matrix.target }}
+        run: make release TARGET="$TARGET"
 
   all:
     name: all
