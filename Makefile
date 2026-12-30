@@ -25,7 +25,7 @@ bench:
 
 # Linux releases link the pinned Crabc libc, and their tests run against it.
 release:
-	bootstrap/buildlib-tasks tasks/build.xsh release $(TARGET)
+	bootstrap/buildlib-tasks tasks/build.xsh release --target $(TARGET)
 
 .PHONY: clean
 clean:
