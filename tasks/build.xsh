@@ -40,7 +40,7 @@ cli main(task: Str, target: Str = "") {
       "release" if target.ends_with("-linux-musl") => linux_release(target)?
       "release" if target == "aarch64-apple-darwin" => {
         cargo(["clean", "-p", "slsk", "--profile", "dist", "--target", target])?
-        env ({RUSTFLAGS: "-Cpanic=abort"}) { cargo(RELEASE + ["--target", target])? }
+        env ({CARGO_TARGET_AARCH64_APPLE_DARWIN_RUSTFLAGS: "-Cpanic=abort"}) { cargo(RELEASE + ["--target", target])? }
       }
       "release" => { fail f"unsupported release target: {target}" }
       else => { fail f"unknown task: {task}" }
